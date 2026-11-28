@@ -1,0 +1,214 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import type { ComponentType } from 'react';
+import { Sound } from '../audio';
+import { useText } from '../i18n';
+import { createPracticeLab, LabContext } from '../lab';
+import { Quiz } from '../Practice';
+import type { AppRoute } from '../routes';
+import { lessons, localized } from './catalog';
+import type { Lesson, StepId } from './catalog';
+import { EditEnding, FindTonic, ListenEndings, RevealEndings } from './Endings';
+import { ClipPlayer } from './Examine';
+import type { StepProps } from './Examine';
+import { ChooseVersion, MakeA, MakeB, workClips } from './Make';
+import { FindTones, FirstSounds, SharedTones } from './Tones';
+import { BuildInKey, ChangeKey, ComparePresets } from './Transpose';
+import { ChangeBass, CompareBass, CompareVoices } from './Voicing';
+import { lessonStatus, nextLesson } from './progress';
+import type { CourseStore, LessonProgress, StepProgress } from './progress';
+
+const activities: Record<StepId, ComponentType<StepProps>> = {
+  'first-sounds': FirstSounds,
+  'shared-tones': SharedTones,
+  'find-tones': FindTones,
+  'listen-endings': ListenEndings,
+  'reveal-endings': RevealEndings,
+  'edit-ending': EditEnding,
+  'find-tonic': FindTonic,
+  'compare-presets': ComparePresets,
+  'change-key': ChangeKey,
+  'build-in-g': BuildInKey,
+  'compare-voices': CompareVoices,
+  'compare-bass': CompareBass,
+  'change-bass': ChangeBass,
+  'make-a': MakeA,
+  'make-b': MakeB,
+  'choose-version': ChooseVersion,
+};
+
+export function Course({ route, course, present }: { route: AppRoute; course: CourseStore; present: boolean }) {
+  const lesson = lessons.find((item) => item.id === route.lesson);
+  return <main className="learn-shell" id="main" tabIndex={-1}>
+    {lesson ? <LessonPage key={lesson.id} lesson={lesson} route={route} course={course} present={present} /> :
+      route.lesson === 'complete' ? <CourseSummary route={route} course={course} /> :
+        <CourseIndex route={route} course={course} missing={Boolean(route.lesson)} />}
+  </main>;
+}
+
+function CourseIndex({ route, course, missing }: { route: AppRoute; course: CourseStore; missing: boolean }) {
+  const { tx } = useText();
+  const resume = nextLesson(course.progress);
+  const completed = lessons.filter((lesson) => lessonStatus(lesson, course.progress.lessons[lesson.id]) === 'complete').length;
+  return <>
+    <div className="learn-intro">
+      <div>
+        <h1>{tx('Learn chord progressions', '从零开始学和弦进行')}</h1>
+        <p>{tx('Hear how chords fit together, change them yourself, and make two endings of your own. No sheet music or instrument needed.', '先听和弦怎么接，再动手改一改，最后做出两个自己的结尾。无需识谱或准备乐器。')}</p>
+        {missing && <p role="status">{tx('That lesson link is unavailable. Choose a lesson below.', '找不到该课，请从下方选一课。')}</p>}
+      </div>
+      <div className="learn-start">
+        <p>{course.progress.recent ? tx(`${completed} of 5 lessons complete`, `已完成 ${completed} / 5 课`) : tx('5 lessons · 10–15 minutes each', '共 5 课 · 每课 10–15 分钟')}</p>
+        <a className="btn primary" href={route.page('learn', resume?.id ?? 'complete')}>
+          {resume ? course.progress.recent ? tx('Continue learning', '继续学习') : tx('Start learning', '开始学和弦') : tx('View your course summary', '查看课程总结')}
+        </a>
+      </div>
+    </div>
+    <ol className="learn-syllabus" aria-label={tx('Lessons', '课程目录')}>
+      {lessons.map((item, index) => {
+        const status = lessonStatus(item, course.progress.lessons[item.id]);
+        return <li key={item.id}>
+          <a href={route.page('learn', item.id)}>
+            <span className="learn-ordinal" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+            <span className="learn-lesson-name"><strong>{localized(item.title, route.language)}</strong><span>{localized(item.goal, route.language)}</span></span>
+            <span className={`learn-status ${status}`}>{status === 'complete' ? tx('Complete', '已完成') : status === 'reviewed' ? tx('Viewed', '已浏览') : status === 'started' ? tx('In progress', '学习中') : tx('Start', '开始')}</span>
+          </a>
+        </li>;
+      })}
+    </ol>
+  </>;
+}
+
+function LessonPage({ lesson, route, course, present }: { lesson: Lesson; route: AppRoute; course: CourseStore; present: boolean }) {
+  const { tx } = useText();
+  const progress: LessonProgress = course.progress.lessons[lesson.id] ?? { current: 0, steps: {} };
+  const index = Math.min(lesson.steps.length, Math.max(0, progress.current));
+  const current = lesson.steps[index];
+  const currentProgress = current ? progress.steps[current.id] ?? {} : {};
+  const number = lessons.findIndex((item) => item.id === lesson.id) + 1;
+  const [revision, reset] = useState(0);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const focusStep = useRef(false);
+  const Activity = current && activities[current.id];
+
+  useLayoutEffect(() => {
+    course.updateLesson(lesson.id, (old) => old);
+  }, [lesson.id]);
+
+  useLayoutEffect(() => {
+    if (!focusStep.current) return;
+    focusStep.current = false;
+    stepHeading.current?.focus();
+  }, [index, revision]);
+
+  function go(to: number) {
+    Sound.silence();
+    focusStep.current = true;
+    course.updateLesson(lesson.id, (old) => ({ ...old, current: to, reviewed: old.reviewed || to === lesson.steps.length }));
+  }
+  function restart() {
+    Sound.silence();
+    focusStep.current = true;
+    setConfirmReset(false);
+    reset((n) => n + 1);
+    course.updateLesson(lesson.id, () => ({ current: 0, steps: {} }));
+  }
+  function saveStep(id: StepId, patch: Partial<StepProgress>, replace = false) {
+    course.updateLesson(lesson.id, (old) => {
+      const steps = { ...old.steps, [id]: replace ? patch : { ...old.steps[id], ...patch } };
+      if (replace || patch.passed === false && Object.hasOwn(patch, 'draft')) {
+        if (id === 'make-a') delete steps['make-b'];
+        if (id === 'make-a' || id === 'make-b') delete steps['choose-version'];
+      }
+      return { ...old, steps };
+    });
+  }
+  return <>
+    <div className="learn-breadcrumb"><a href={route.page('learn')}>{tx('All lessons', '全部课程')}</a><span aria-hidden="true">/</span><span>{tx(`Lesson ${number} of 5`, `第 ${number} / 5 课`)}</span></div>
+    <div className="learn-lesson-head">
+      <h1>{localized(lesson.title, route.language)}</h1>
+      <p>{localized(lesson.goal, route.language)}</p>
+    </div>
+    <div className="learn-layout">
+      <aside aria-label={tx('Lesson steps', '本课步骤')}>
+        <ol className="learn-steps">
+          {lesson.steps.map((step, stepIndex) => <li key={step.id}>
+            <button className="learn-step-link" type="button" aria-current={stepIndex === index ? 'step' : undefined} onClick={() => go(stepIndex)}>
+              <span aria-hidden="true">{progress.steps[step.id]?.passed ? '✓' : stepIndex + 1}</span>
+              <span>{localized(step.title, route.language)}{progress.steps[step.id]?.passed && <span className="visually-hidden">{tx(' · complete', ' · 已完成')}</span>}</span>
+            </button>
+          </li>)}
+        </ol>
+        <button className="btn ghost learn-restart" type="button" aria-expanded={confirmReset} onClick={() => setConfirmReset(!confirmReset)}>{tx('Restart lesson', '重做本课')}</button>
+        {confirmReset && <div className="learn-reset-confirm">
+          <p>{tx('Start this lesson again with a fresh draft?', '用新的草稿重新开始本课？')}</p>
+          <div className="learn-actions"><button className="btn" type="button" onClick={restart}>{tx('Restart', '重新开始')}</button><button className="btn ghost" type="button" onClick={() => setConfirmReset(false)}>{tx('Cancel', '取消')}</button></div>
+        </div>}
+      </aside>
+      <section className="learn-work" aria-labelledby="learn-step-title">
+        {current && Activity ? <>
+          <h2 id="learn-step-title" tabIndex={-1} ref={stepHeading}>{localized(current.title, route.language)}</h2>
+          <div className="learn-activity">
+            <Activity key={`${current.id}:${currentProgress.variant ?? 0}:${revision}`} progress={currentProgress} present={present}
+              previous={(id) => progress.steps[id]}
+              patch={(patch) => saveStep(current.id, patch)} />
+          </div>
+          <div className="learn-step-footer">
+            <button className="btn ghost" type="button" disabled={index === 0} onClick={() => go(index - 1)}>{tx('Back', '上一步')}</button>
+            <div className="learn-actions">
+              <button className="btn ghost" type="button" onClick={() => {
+                Sound.silence();
+                focusStep.current = true;
+                reset((n) => n + 1);
+                saveStep(current.id, {}, true);
+              }}>{tx('Reset this step', '恢复本步')}</button>
+              <button className={currentProgress.passed ? 'btn primary' : 'btn ghost'} type="button" onClick={() => go(index + 1)}>
+                {currentProgress.passed ? index + 1 === lesson.steps.length ? tx('Finish lesson', '结束本课') : tx('Next step', '下一步') : tx('Skip this step', '跳过本步')}
+              </button>
+            </div>
+          </div>
+        </> : <>
+          <h2 id="learn-step-title" tabIndex={-1} ref={stepHeading}>{lessonStatus(lesson, progress) === 'complete' ? tx('Lesson complete', '本课已完成') : tx('Lesson viewed', '本课已浏览')}</h2>
+          <p>{lessonStatus(lesson, progress) === 'complete' ? localized(lesson.goal, route.language) : tx('You can revisit any unchecked step to complete this lesson.', '可以回到还未完成的步骤，继续做完练习。')}</p>
+          <div className="learn-actions">
+            <button className="btn" type="button" onClick={() => go(Math.max(0, lesson.steps.findIndex(({ id }) => !progress.steps[id]?.passed)))}>{tx('Review the steps', '回看步骤')}</button>
+            <a className="btn primary" href={route.page('learn', lessons[number]?.id ?? 'complete')}>
+              {number < lessons.length ? tx('Next lesson', '下一课') : tx('Course summary', '课程总结')}
+            </a>
+          </div>
+          {lesson.id === 'transpose' && <ReviewQuiz />}
+        </>}
+      </section>
+    </div>
+  </>;
+}
+
+export function ReviewQuiz() {
+  const { tx } = useText();
+  const [practice] = useState(createPracticeLab);
+  return <details className="learn-review" onToggle={(event) => { if (!event.currentTarget.open) Sound.silence(); }}><summary>{tx('Review with ear training', '打开听力训练复习')}</summary>
+    <LabContext.Provider value={practice}><Quiz allowLoad={false} /></LabContext.Provider>
+  </details>;
+}
+
+function CourseSummary({ route, course }: { route: AppRoute; course: CourseStore }) {
+  const { tx } = useText();
+  const count = lessons.filter((lesson) => lessonStatus(lesson, course.progress.lessons[lesson.id]) === 'complete').length;
+  const [playback, setPlayback] = useState<StepProgress>({});
+  const work = course.progress.lessons.make?.steps;
+  const clips = workClips(work?.['make-a'], work?.['make-b']);
+  return <section className="learn-work learn-summary">
+    <h1>{tx('Your course summary', '你的课程总结')}</h1>
+    <p>{tx(`${count} of 5 lessons complete`, `已完成 ${count} / 5 课`)}</p>
+    <ul className="learn-results">{lessons.map((lesson) => <li key={lesson.id}>
+      <a href={route.page('learn', lesson.id)}>{localized(lesson.title, route.language)}</a>
+      <span>{lessonStatus(lesson, course.progress.lessons[lesson.id]) === 'complete' ? tx('Complete', '已完成') : tx('Open lesson', '打开课程')}</span>
+    </li>)}</ul>
+    {clips.length > 0 && <>
+      <h2>{tx('Your two endings', '你的两个结尾')}</h2>
+      <ClipPlayer clips={clips} progress={playback} patch={(patch) => setPlayback((old) => ({ ...old, ...patch }))} showNumerals loopable />
+    </>}
+    <ReviewQuiz />
+    <a className="btn" href={route.page('learn')}>{tx('All lessons', '全部课程')}</a>
+  </section>;
+}
