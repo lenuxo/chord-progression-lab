@@ -20,7 +20,7 @@ export function SiteHeader({ route, chrome }: { route: AppRoute; chrome: ReturnT
               </a>
             ) : (
               <>
-                <p className="eyebrow">{tx('Interactive music theory · Fork', '交互式乐理 · Fork 版')}</p>
+                <p className="eyebrow">{tx('Interactive music theory', '交互式乐理')}</p>
                 <h1>{tx('Progression Lab', '和弦进行实验室')}</h1>
                 <div className="title-rule" aria-hidden="true"><span /><span /><span /></div>
                 <p className="lede">
@@ -64,7 +64,7 @@ export function SiteFooter() {
       <p>
         {tx('This version is a fork of ', '本版本 Fork 自 ')}
         <a href="https://github.com/analyticalchem/chord-progression-lab">analyticalchem/chord-progression-lab</a>
-        {tx('. It was rebuilt with React and TypeScript and adds five interactive lessons. ', '。本版用 React 和 TypeScript 重构，并新增了五节互动课程。')}
+        {tx('. It was rebuilt with React and TypeScript. ', '。本版用 React 和 TypeScript 重构。')}
         <a href="https://github.com/lenuxo/chord-progression-lab">{tx('Fork source on GitHub', '查看 Fork 源码')}</a>
       </p>
     </footer>
