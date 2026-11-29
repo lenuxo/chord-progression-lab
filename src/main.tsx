@@ -17,17 +17,25 @@ function App() {
   const route = useAppRoute();
   const chrome = useChrome(route.present, route.setPresent);
   const course = useCourseProgress();
-  const locationKey = route.learning ? `learn:${route.lesson ?? ''}` : 'lab';
-  const previousLocation = useRef(locationKey);
+  const locationKey = route.learning ? `learn:${route.lesson ?? ''}` : `lab:${route.labPanel ?? ''}`;
+  const previousLocation = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (previousLocation.current === locationKey) return;
+    const entering = previousLocation.current !== null;
     previousLocation.current = locationKey;
+    if (!entering && !route.labPanel) return;
     lab.stop();
     Sound.silence();
     if (!route.learning) lab.applyAudioSettings();
-    window.scrollTo(0, 0);
-    document.getElementById('main')?.focus({ preventScroll: true });
-  }, [locationKey, route.learning]);
+    const panel = route.labPanel && document.getElementById(route.labPanel);
+    if (panel) {
+      panel.focus({ preventScroll: true });
+      panel.scrollIntoView({ block: 'start' });
+    } else {
+      window.scrollTo(0, 0);
+      document.getElementById('main')?.focus({ preventScroll: true });
+    }
+  }, [locationKey, route.learning, route.labPanel]);
   useLayoutEffect(() => {
     const chinese = route.language === 'zh-CN';
     document.documentElement.lang = route.language;
@@ -39,14 +47,14 @@ function App() {
       ?.setAttribute(
         'content',
         chinese
-          ? '和弦进行实验室的 Fork 版。用 React 和 TypeScript 重构的和弦实验工具，配有五节零基础互动课程。'
-          : 'A fork of Progression Lab with a rebuilt React and TypeScript chord lab and five interactive lessons for beginners.',
+          ? '用和弦实验室探索和弦进行，或通过 36 节互动课程，从认识音高一步步学会为旋律配和声。'
+          : 'Explore chord progressions or take 36 interactive lessons from your first notes to harmonising a melody.',
       );
   }, [route.language, route.learning]);
   return (
     <LanguageContext.Provider value={route.language}>
       <SiteHeader route={route} chrome={chrome} />
-      {route.learning ? <Course route={route} course={course} present={chrome.present} /> : <Page present={chrome.present} />}
+      {route.learning ? <Course route={route} course={course} /> : <Page present={chrome.present} route={route} />}
       <SiteFooter />
     </LanguageContext.Provider>
   );

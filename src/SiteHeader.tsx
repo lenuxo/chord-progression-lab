@@ -5,6 +5,7 @@ import type { AppRoute } from './routes';
 
 export function SiteHeader({ route, chrome }: { route: AppRoute; chrome: ReturnType<typeof useChrome> }) {
   const { tx, tr } = useText();
+  const Title = route.learning ? 'p' : 'h1';
   return (
     <>
       <button className="skip-link" type="button" onClick={() => {
@@ -12,30 +13,20 @@ export function SiteHeader({ route, chrome }: { route: AppRoute; chrome: ReturnT
         main?.focus({ preventScroll: true });
         main?.scrollIntoView();
       }}>{tx('Skip to content', '跳转到主要内容')}</button>
-      <header className={`site-header${route.learning ? ' learning-header' : ''}`}>
+      <header className="site-header">
         <div className="title-row">
           <div>
-            {route.learning ? (
-              <a className="learning-brand" href={route.page('lab')}>
-                {tx('Progression Lab', '和弦进行实验室')}
-              </a>
-            ) : (
-              <>
-                <p className="eyebrow">{tx('Interactive music theory', '交互式乐理')}</p>
-                <h1>{tx('Progression Lab', '和弦进行实验室')}</h1>
-                <div className="title-rule" aria-hidden="true"><span /><span /><span /></div>
-                <p className="lede">
-                  {tx(
-                    "Build chord progressions in any key and meter, hear them on piano, and see each chord's job, how the voices move, and where the roots travel on the circle of fifths.",
-                    '在不同的调和拍号中编排和弦进行，用钢琴试听，观察各个和弦的功能、声部如何移动，以及根音在五度圈上的走向。',
-                  )}
-                </p>
-                <p className="hint sound-note">
-                  <Volume2 size={14} aria-hidden="true" focusable="false" />
-                  <span>{tx('Turn on your device’s sound to hear the examples.', '试听前，请打开设备声音。')}</span>
-                </p>
-              </>
-            )}
+            <p className="eyebrow">{tx('Interactive music theory', '交互式乐理')}</p>
+            <Title className="site-title">{tx('Progression Lab', '和弦进行实验室')}</Title>
+            <div className="title-rule" aria-hidden="true"><span /><span /><span /></div>
+            <p className="lede">
+              {tx('Build and hear chord progressions in the lab, or follow the lessons to learn how harmony works.',
+                '在和弦实验里搭建和试听进行，也可以跟着课程一步步听懂和声。')}
+            </p>
+            <p className="hint sound-note">
+              <Volume2 size={14} aria-hidden="true" focusable="false" />
+              <span>{tx('Turn on your device’s sound to hear the examples.', '试听前，请打开设备声音。')}</span>
+            </p>
             <p className="present-hint">{tx('Alt + Shift + P toggles · Esc exits', 'Alt + Shift + P 切换 · Esc 退出')}</p>
           </div>
           <div className="header-actions">

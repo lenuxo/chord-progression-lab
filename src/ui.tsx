@@ -1,13 +1,72 @@
 import { Play, Square } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties, DragEvent, ReactNode, RefObject } from 'react';
+import type { ButtonHTMLAttributes, CSSProperties, DragEvent, KeyboardEvent, ReactNode, RefObject } from 'react';
 import { useText } from './i18n';
 import type { DragItem } from './lab';
-import type { Numeral } from './theory';
+import type { Numeral, ResolvedChord } from './theory';
 
-export function PlaybackIcon({ playing }: { playing: boolean }) {
+function PlaybackIcon({ playing }: { playing: boolean }) {
   const Icon = playing ? Square : Play;
   return <Icon size="1em" fill="currentColor" aria-hidden="true" focusable="false" />;
+}
+
+export function PlaybackButton({ playing, primary = false, className = '', children, ...props }:
+  ButtonHTMLAttributes<HTMLButtonElement> & { playing: boolean; primary?: boolean }) {
+  return <button {...props} type="button" className={`btn${primary ? ' primary' : ''}${className ? ` ${className}` : ''}`}>
+    <PlaybackIcon playing={playing} /><span>{children}</span>
+  </button>;
+}
+
+export function TabStrip<Key extends string>({ tabs, active, onChange, label, labelledBy }: {
+  tabs: ReadonlyArray<{ value: Key; text: string; id: string; controls: string; disabled?: boolean }>;
+  active: Key;
+  onChange: (value: Key) => void;
+  label?: string;
+  labelledBy?: string;
+}) {
+  function handleKey(event: KeyboardEvent<HTMLDivElement>) {
+    const target = event.target;
+    if (!(target instanceof HTMLButtonElement)) return;
+    const enabled = tabs.filter((tab) => !tab.disabled);
+    const index = enabled.findIndex((tab) => tab.id === target.id);
+    if (index < 0) return;
+    const n = enabled.length;
+    const positions: Record<string, number> = { ArrowRight: (index + 1) % n, ArrowLeft: (index + n - 1) % n, Home: 0, End: n - 1 };
+    const next = enabled[positions[event.key]];
+    if (!next) return;
+    event.preventDefault();
+    onChange(next.value);
+    Array.from(event.currentTarget.querySelectorAll('button')).find((button) => button.id === next.id)?.focus();
+  }
+
+  return <div className="tablist" role="tablist" aria-label={label} aria-labelledby={labelledBy} onKeyDown={handleKey}>
+    {tabs.map(({ value, text, id, controls, disabled }) => <button key={value} type="button" role="tab" id={id}
+      aria-controls={controls} aria-selected={active === value} tabIndex={active === value ? 0 : -1} disabled={disabled}
+      onClick={() => onChange(value)}>{text}</button>)}
+  </div>;
+}
+
+export function BeatGroups({ pulses, current, hidden = false, label, id }: {
+  pulses: readonly { text: string | number; beat: number; start: boolean; strong?: boolean }[];
+  current: number;
+  hidden?: boolean;
+  label?: string;
+  id?: string;
+}) {
+  const groups = new Map<number, { pulse: typeof pulses[number]; index: number }[]>();
+  pulses.forEach((pulse, index) => {
+    const group = groups.get(pulse.beat) ?? [];
+    group.push({ pulse, index });
+    groups.set(pulse.beat, group);
+  });
+  return <ol className="beats" id={id} aria-hidden={hidden || undefined} aria-label={label}>
+    {Array.from(groups, ([beat, group]) => <li className="beat-group" key={beat}>
+      {group.map(({ pulse, index }) => <span key={index} aria-current={!hidden && current === index ? 'step' : undefined}
+        className={`pulse${pulse.start ? ' start' : ''}${pulse.strong ? ' strong' : ''}${current === index ? ' now' : ''}`}>
+        <i aria-hidden="true" /><b>{pulse.text}</b>
+      </span>)}
+    </li>)}
+  </ol>;
 }
 
 export function Roman({ num }: { num: Numeral }) {
@@ -31,6 +90,19 @@ export function Roman({ num }: { num: Numeral }) {
       {num.target && <span className="rn-target">/{num.target}</span>}
     </span>
   );
+}
+
+export function PaletteChord({ chord, tag, next, className, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & {
+  chord: Pick<ResolvedChord, 'name' | 'num' | 'color'>;
+  tag?: string;
+  next?: string;
+}) {
+  return <button {...props} type="button" className={`pal-chord fn-${chord.color}${className ? ` ${className}` : ''}`}>
+    <span className="pal-rn"><Roman num={chord.num} /></span>
+    <span className="pal-name">{chord.name}</span>
+    {tag && <span className="pal-tag">{tag}</span>}
+    {next && <span className="pal-next">{next}</span>}
+  </button>;
 }
 
 export function useMeasure<T extends Element>(

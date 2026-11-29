@@ -147,7 +147,7 @@ a { color: var(--text-secondary); }
 .site-header { max-width: 1200px; margin: 0 auto; padding: 28px 24px 12px; }
 .title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
 .eyebrow { font-size: 0.78rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.1em; color: var(--text-secondary); margin-bottom: 6px; }
-h1 { font-family: var(--font-display); font-size: 2.6rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
+h1, .site-title { font-family: var(--font-display); font-size: 2.6rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; }
 .title-rule { display: flex; gap: 4px; width: 260px; margin: 12px 0 10px; }
 .title-rule span { flex: 1; height: 5px; border-radius: 3px; background: var(--series-a); }
 .title-rule span:nth-child(2) { background: var(--series-b); }
@@ -203,6 +203,8 @@ h3 { font-size: 0.95rem; font-weight: 620; }
 .panel-head h2 { margin-right: auto; }
 .card-sub { font-size: 0.82rem; color: var(--text-secondary); }
 .panel-head .card-sub { margin-right: auto; margin-left: -8px; }
+.panel-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; margin-inline-end: auto; }
+.panel-title > :is(h2, .card-sub) { margin: 0; }
 .grid-2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .hint { font-size: 0.82rem; color: var(--text-muted); max-width: 80ch; }
@@ -213,6 +215,7 @@ h3 { font-size: 0.95rem; font-weight: 620; }
 .btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 16px; border: 1px solid var(--border); border-radius: 8px;
   background: var(--surface-2); color: var(--text-primary); font: inherit; font-weight: 600; cursor: pointer; }
 .btn:hover:not(:disabled) { filter: brightness(0.97); }
+.btn[href] { text-decoration: none; }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .btn.ghost { background: transparent; font-weight: 500; font-size: 0.85rem; color: var(--text-secondary); white-space: nowrap; }
 .btn-play { min-width: 7.5em; justify-content: center; }

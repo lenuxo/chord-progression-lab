@@ -7,6 +7,8 @@ function subscribe(listener: () => void) {
 }
 
 const readHash = () => window.location.hash;
+const labPanels = { progression: 'h-prog', keyboard: 'h-keys', circle: 'h-circle', voices: 'h-vl' } as const;
+type LabPanel = keyof typeof labPanels;
 
 function hashHref(path: string, params: URLSearchParams) {
   const query = params.toString();
@@ -25,13 +27,23 @@ export function useAppRoute() {
   const language: Language = params.get('lang') === 'zh' ? 'zh-CN' : 'en';
   const target = language === 'en' ? 'zh-CN' : 'en';
   const present = params.get('present') === '1';
+  const panel = params.get('panel');
+  const labPanel = !learning && panel && Object.hasOwn(labPanels, panel) ? labPanels[panel as LabPanel] : null;
   const translated = new URLSearchParams(params);
   if (target === 'zh-CN') translated.set('lang', 'zh');
   else translated.delete('lang');
 
   function page(view: 'lab' | 'learn', lessonId?: string) {
     const next = view === 'learn' ? lessonId ? `/learn/${lessonId}` : '/learn' : '/';
-    return hashHref(next, params);
+    const query = new URLSearchParams(params);
+    query.delete('panel');
+    return hashHref(next, query);
+  }
+
+  function labSection(section: LabPanel) {
+    const query = new URLSearchParams(params);
+    query.set('panel', section);
+    return hashHref('/', query);
   }
 
   function setPresent(on: boolean) {
@@ -42,7 +54,7 @@ export function useAppRoute() {
     window.location.replace(hashHref(currentPath, next));
   }
 
-  return { language, target, languageHref: hashHref(currentPath, translated), learning, lesson, page, present, setPresent };
+  return { language, target, languageHref: hashHref(currentPath, translated), learning, lesson, page, labPanel, labSection, present, setPresent };
 }
 
 export type AppRoute = ReturnType<typeof useAppRoute>;

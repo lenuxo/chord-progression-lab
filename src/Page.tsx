@@ -1,19 +1,20 @@
 import { useState } from 'react';
-import type { CSSProperties, KeyboardEvent } from 'react';
+import type { CSSProperties } from 'react';
 import { CircleStats, CircleStatus, VoiceStats, VoiceTableRows } from './Analysis';
 import { Circle, Piano, PianoStatus, Tension, VoiceGraph } from './Charts';
 import type { PlayedCircle } from './Charts';
 import { meterCounts } from './data';
 import { useText } from './i18n';
 import { Inspector, PaletteChords, PaletteHint } from './Inspector';
-import { lab, slotIndex, TABS, useLab } from './lab';
-import type { Tab, Timing } from './lab';
+import { lab, slotIndex, useLab } from './lab';
+import type { Timing } from './lab';
 import { timeLabels } from './labels';
 import { PresetList, Quiz } from './Practice';
 import { Timeline } from './Timeline';
 import { ModelNotes } from './ModelNotes';
 import { Transport } from './Transport';
-import { ScrollRegion } from './ui';
+import { BeatGroups, ScrollRegion, TabStrip } from './ui';
+import type { AppRoute } from './routes';
 
 function focusPanel(id: string) {
   const heading = document.getElementById(id);
@@ -21,7 +22,7 @@ function focusPanel(id: string) {
   heading?.scrollIntoView({ block: 'start' });
 }
 
-export function Page({ present }: { present: boolean }) {
+export function Page({ present, route }: { present: boolean; route: AppRoute }) {
   const { state, data } = useLab();
   const { tx, tr } = useText();
   const [played, setPlayed] = useState<PlayedCircle | null>(null);
@@ -49,34 +50,17 @@ export function Page({ present }: { present: boolean }) {
     : data.totalBeats;
   const countText = timeLabels(tr, data.meter.beats.length).count(state.prog.length, total);
 
-  function handleTabKey(event: KeyboardEvent<HTMLDivElement>) {
-    if (!(event.target instanceof HTMLButtonElement)) return;
-    const i = TABS.indexOf(event.target.id.replace('tabbtn-', '') as Tab);
-    if (i < 0) return;
-    const n = TABS.length;
-    const indices: Record<string, number> = {
-      ArrowRight: (i + 1) % n,
-      ArrowLeft: (i + n - 1) % n,
-      Home: 0,
-      End: n - 1,
-    };
-    const next = indices[event.key];
-    if (next === undefined) return;
-    event.preventDefault();
-    const tab = TABS[next];
-    lab.configure({ tab });
-    event.currentTarget.querySelector<HTMLButtonElement>(`#tabbtn-${tab}`)?.focus();
-  }
-
   return (
     <main id="main" tabIndex={-1}>
       <Transport />
       <section className="card controls builder" aria-labelledby="h-prog">
         <div className="panel-head">
-          <h2 id="h-prog" tabIndex={-1}>{tx('Your Progression', '你的和弦进行')}</h2>
-          <p className="card-sub" id="count">
-            {countText}
-          </p>
+          <div className="panel-title">
+            <h2 id="h-prog" tabIndex={-1}>{tx('Your Progression', '你的和弦进行')}</h2>
+            <p className="card-sub" id="count">
+              {countText}
+            </p>
+          </div>
           <div className="actions">
             <button type="button" className="btn" id="suggest" onClick={lab.suggest}>
               {tx('Suggest one', '推荐一个')}
@@ -96,9 +80,10 @@ export function Page({ present }: { present: boolean }) {
               })}
             </span>
           </p>
-          <ol className="beats" id="beats" aria-hidden="true">
-            <BeatGroups counts={counts} />
-          </ol>
+          <BeatGroups
+            id="beats" hidden current={state.playing ? state.pulse : -1}
+            pulses={counts.map((count) => ({ ...count, strong: count.start && (count.beat === 0 || data.meter.strong.includes(count.beat)) }))}
+          />
         </div>
         <Timeline present={present} preview={timingPreview} onPreview={setTimingPreview} />
         <p className="visually-hidden" id="laneHelp">
@@ -147,21 +132,13 @@ export function Page({ present }: { present: boolean }) {
       </section>
       <section className="card visual-card" aria-labelledby="h-keys">
         <div className="panel-head">
-          <h2 id="h-keys">{tx('Keyboard', '键盘')}</h2>
+          <h2 id="h-keys" tabIndex={-1}>{tx('Keyboard', '键盘')}</h2>
           <p className="card-sub" id="pianoNow">
             <PianoStatus />
           </p>
+          <a className="btn ghost" href={route.page('learn', 'pitch')}>{tx('Keyboard lesson', '学习琴键与音高')}</a>
         </div>
-        <ScrollRegion className="piano-wrap" label="Piano keyboard" revision={scrollRevision}>
-          <div
-            className="piano"
-            id="piano"
-            role="group"
-            aria-label={tx('Piano keyboard from C2 to E6', '从 C2 到 E6 的钢琴键盘')}
-          >
-            <Piano />
-          </div>
-        </ScrollRegion>
+        <Piano />
         <p className="hint">
           {tx(
             'Keys with a name label are the notes of the chord; the darkest shaded key is the bass note. Click or press any key to hear it.',
@@ -185,7 +162,8 @@ export function Page({ present }: { present: boolean }) {
         </section>
         <section className="card visual-card" aria-labelledby="h-circle">
           <div className="panel-head">
-            <h2 id="h-circle">{tx('Circle of Fifths', '五度圈')}</h2>
+            <h2 id="h-circle" tabIndex={-1}>{tx('Circle of Fifths', '五度圈')}</h2>
+            <a className="btn ghost" href={route.page('learn', 'transpose')}>{tx('Transposition lesson', '学习移调与五度圈')}</a>
             <div
               className="presets"
               role="group"
@@ -286,7 +264,8 @@ export function Page({ present }: { present: boolean }) {
       </div>
       <section className="card visual-card" aria-labelledby="h-vl">
         <div className="panel-head">
-          <h2 id="h-vl">{tx('Voice Leading', '声部进行')}</h2>
+          <h2 id="h-vl" tabIndex={-1}>{tx('Voice Leading', '声部进行')}</h2>
+          <a className="btn ghost" href={route.page('learn', 'common-tones')}>{tx('Voice-leading lesson', '学习声部进行')}</a>
           <div className="presets" role="group" aria-label={tx('Voicing', '和弦配置')}>
             <button
               type="button"
@@ -416,42 +395,12 @@ export function Page({ present }: { present: boolean }) {
         </details>
       </section>
       <section className="card controls tabs-panel" aria-labelledby="h-explore">
-        <h2 id="h-explore">{tx('Listen and Practice', '试听与练习')}</h2>
-        <div className="tablist" role="tablist" aria-labelledby="h-explore" onKeyDown={handleTabKey}>
-          <button
-            type="button"
-            role="tab"
-            id="tabbtn-library"
-            aria-controls="tab-library"
-            aria-selected={state.tab === 'library'}
-            tabIndex={state.tab === 'library' ? 0 : -1}
-            onClick={() => lab.configure({ tab: 'library' })}
-          >
-            {tx('Library', '和弦进行库')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tabbtn-cadences"
-            aria-controls="tab-cadences"
-            aria-selected={state.tab === 'cadences'}
-            tabIndex={state.tab === 'cadences' ? 0 : -1}
-            onClick={() => lab.configure({ tab: 'cadences' })}
-          >
-            {tx('Cadences', '终止式')}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            id="tabbtn-quiz"
-            aria-controls="tab-quiz"
-            aria-selected={state.tab === 'quiz'}
-            tabIndex={state.tab === 'quiz' ? 0 : -1}
-            onClick={() => lab.configure({ tab: 'quiz' })}
-          >
-            {tx('Ear training', '听力训练')}
-          </button>
-        </div>
+        <h2 id="h-explore" tabIndex={-1}>{tx('Listen and Practice', '试听与练习')}</h2>
+        <TabStrip active={state.tab} labelledBy="h-explore" onChange={(tab) => lab.configure({ tab })} tabs={[
+          { value: 'library', text: tx('Library', '和弦进行库'), id: 'tabbtn-library', controls: 'tab-library' },
+          { value: 'cadences', text: tx('Cadences', '终止式'), id: 'tabbtn-cadences', controls: 'tab-cadences' },
+          { value: 'quiz', text: tx('Ear training', '听力训练'), id: 'tabbtn-quiz', controls: 'tab-quiz' },
+        ]} />
         <div
           id="tab-library"
           className="tabpanel"
@@ -486,27 +435,4 @@ export function Page({ present }: { present: boolean }) {
       <ModelNotes />
     </main>
   );
-}
-
-function BeatGroups({ counts }: { counts: ReturnType<typeof meterCounts> }) {
-  const {
-    state,
-    data: { meter },
-  } = useLab();
-  return meter.beats.map((_, beat) => (
-    <li className="beat-group" key={beat}>
-      {counts.map(
-        (count, i) =>
-          count.beat === beat && (
-            <span
-              key={i}
-              className={`pulse${count.start ? ' start' : ''}${count.start && (beat === 0 || meter.strong.includes(beat)) ? ' strong' : ''}${state.playing && state.pulse === i ? ' now' : ''}`}
-            >
-              <i />
-              <b>{count.text}</b>
-            </span>
-          ),
-      )}
-    </li>
-  ));
 }

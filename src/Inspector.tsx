@@ -4,7 +4,7 @@ import { MAX_BARS, MAX_CHORDS, slotIndex, startBounds, useLab, useLabActions } f
 import type { Apply } from './lab';
 import { describe, FUNC, ROLE, tagText, timeLabels } from './labels';
 import * as Theory from './theory';
-import { beginDrag, focusAfterRender, Roman } from './ui';
+import { beginDrag, focusAfterRender, PaletteChord, Roman } from './ui';
 
 const everyChord: [Apply, string][] = [
   ['triad', 'Triads'],
@@ -342,10 +342,11 @@ export function PaletteChords({ diatonic = false }: { diatonic?: boolean }) {
     .map((def) => {
       const c = Theory.resolve({ id: def.id }, data.key);
       return (
-        <button
-          type="button"
+        <PaletteChord
           key={def.id}
-          className={`pal-chord fn-${c.color}`}
+          chord={c}
+          tag={tagText(tr, def)}
+          next={likely.includes(def.id) ? tr('often next') : undefined}
           data-id={def.id}
           data-focus={`pal-${def.id}`}
           draggable
@@ -354,14 +355,7 @@ export function PaletteChords({ diatonic = false }: { diatonic?: boolean }) {
             const next = lab.addChord(def.id);
             if (next) focusAfterRender(`slot-${next}`);
           }}
-        >
-          <span className="pal-rn">
-            <Roman num={c.num} />
-          </span>
-          <span className="pal-name">{c.name}</span>
-          <span className="pal-tag">{tagText(tr, def)}</span>
-          {likely.includes(def.id) && <span className="pal-next">{tr('often next')}</span>}
-        </button>
+        />
       );
     });
 }

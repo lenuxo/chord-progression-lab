@@ -1,5 +1,7 @@
 # 和弦进行实验室零基础互动课程 PRD
 
+本文记录早期八课版。现行课程见[从零开始学和声 互动课程 PRD](interactive-harmony-course-v2-prd.md)。
+
 本课程面向在原版 Progression Lab 基础上扩展的 [lenuxo Fork](https://github.com/lenuxo/chord-progression-lab)。
 
 ## 产品目标

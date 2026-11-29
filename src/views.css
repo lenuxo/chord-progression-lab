@@ -19,6 +19,30 @@
 .key.black .key-name { background: var(--key-white); color: var(--key-ink); }
 .key-oct { font-family: var(--font-mono); font-size: 0.75rem; color: #52514e; }
 .key.on .key-oct { display: none; }
+.piano.piano-compact {
+  height: var(--piano-height, 7rem);
+  min-width: max(8rem, calc(var(--piano-white-keys) * 1.55rem));
+  max-width: max(8rem, calc(var(--piano-white-keys) * var(--piano-key-width, 2.75rem)));
+  margin-inline: auto;
+  border: 1px solid var(--key-edge);
+  border-top: 4px solid var(--key-black);
+  overflow: hidden;
+}
+.piano-compact .key.white {
+  border: 0;
+  border-inline-end: 1px solid var(--key-edge);
+  border-radius: 0 0 3px 3px;
+  box-shadow: inset 0 -3px color-mix(in srgb, var(--key-ink) 12%, transparent);
+  padding-bottom: 8px;
+}
+.piano-compact .key.white:last-child { border-inline-end: 0; }
+.piano-compact .key.black {
+  height: 62%;
+  box-shadow: inset 0 -2px color-mix(in srgb, var(--key-white) 14%, transparent);
+}
+.piano-compact .key .key-oct { display: block; font-size: .75rem; }
+.piano-compact .key.black .key-oct { color: var(--key-white); font-size: .68rem; }
+.piano-compact .key:focus-visible { outline-offset: -3px; z-index: 3; }
 
 /* ---------- Chord inspector ---------- */
 .inspector { display: grid; gap: 14px; }
@@ -128,6 +152,7 @@ td.notes-cell { font-family: var(--font-mono); }
 .tablist [role="tab"] { border: 0; background: none; padding: 4px 0 10px; font-family: var(--font-display); font-size: 1.15rem; font-weight: 600;
   color: var(--text-secondary); border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .tablist [role="tab"][aria-selected="true"] { color: var(--text-primary); border-bottom-color: var(--accent); }
+.tablist [role="tab"]:disabled { opacity: 0.6; }
 .tabpanel { display: grid; gap: 12px; }
 .tabpanel[hidden] { display: none; }
 .tab-intro { color: var(--text-secondary); max-width: 70ch; }
@@ -192,7 +217,7 @@ td.notes-cell { font-family: var(--font-mono); }
   main { padding: 0 16px 24px; }
   .site-footer { padding: 0 16px 24px; }
   .title-row { flex-wrap: wrap; }
-  h1 { font-size: 2rem; }
+  h1, .site-title { font-size: 2rem; }
   .title-rule { width: 200px; }
   .card { padding: 14px; }
   .controls-grid { gap: 14px 12px; }
@@ -232,7 +257,7 @@ html[data-present] .present-hint { display: block; margin: 12px 0 0; color: var(
   html[data-present] body { font-size: 1rem; }
   html[data-present] .site-header, html[data-present] main { max-width: none; padding-left: 32px; padding-right: 32px; }
   html[data-present] main { gap: 20px; }
-  html[data-present] h1 { font-size: 2.8rem; }
+  html[data-present] h1, html[data-present] .site-title { font-size: 2.8rem; }
   html[data-present] h2, html[data-present] .notes summary { font-size: 1.5rem; }
   html[data-present] .legend, html[data-present] .control-sub, html[data-present] .card-sub,
   html[data-present] .beat-caption, html[data-present] .stat-row { font-size: 1.05rem; }

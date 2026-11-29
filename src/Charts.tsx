@@ -1,61 +1,71 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import type { KeyboardEvent } from 'react';
+import { Fragment, useCallback, useEffect, useId, useRef, useState } from 'react';
+import type { CSSProperties, KeyboardEvent } from 'react';
 import { Sound } from './audio';
 import { useText } from './i18n';
 import { focusedChord, slotIndex, useLab, useLabActions } from './lab';
 import { sciName, toneName } from './labels';
 import * as Theory from './theory';
 import type { ChordColor, Mode, ResolvedChord } from './theory';
-import { cssPixels, scaledSvg, useMeasure } from './ui';
+import { cssPixels, scaledSvg, ScrollRegion, useMeasure } from './ui';
 
 const BLACK = [1, 3, 6, 8, 10];
 const PC_NAMES = ['C', 'C♯/D♭', 'D', 'D♯/E♭', 'E', 'F', 'F♯/G♭', 'G', 'G♯/A♭', 'A', 'A♯/B♭', 'B'];
-const PIANO_MIDIS = Array.from({ length: 88 - 36 + 1 }, (_, i) => 36 + i);
-const WHITE_WIDTH = 100 / PIANO_MIDIS.filter((m) => !BLACK.includes(m % 12)).length;
+export function PianoKeyboard({
+  from = 36, to = 88, notes, bass, color = 'tonic', names = 'octaves', noteName, pressed,
+  onNote = (midi) => Sound.playNote(midi), compact = false, id, label,
+}: {
+  from?: number;
+  to?: number;
+  notes?: ReadonlyMap<number, string>;
+  bass?: number;
+  color?: ChordColor;
+  names?: 'octaves' | 'all' | 'none';
+  noteName?: (midi: number) => string;
+  pressed?: readonly number[];
+  onNote?: (midi: number) => void;
+  compact?: boolean;
+  id?: string;
+  label?: string;
+}) {
+  const { tr } = useText();
+  const midis = Array.from({ length: to - from + 1 }, (_, i) => from + i);
+  const whites = midis.filter((midi) => !BLACK.includes(midi % 12)).length;
+  const width = 100 / whites;
+  let white = 0;
+  return <ScrollRegion className="piano-wrap" label="Piano keyboard" revision={compact ? to - from : undefined}>
+    <div className={`piano${compact ? ' piano-compact' : ''}`} id={id} role="group" aria-label={label ?? tr('Piano keyboard')}
+      style={compact ? { '--piano-white-keys': whites } as CSSProperties : undefined}>
+      {midis.map((midi) => {
+        const black = BLACK.includes(midi % 12);
+        const octave = Math.floor(midi / 12) - 1;
+        const pitch = noteName?.(midi) ?? PC_NAMES[midi % 12].split('/').map((name) => name + octave).join(' / ');
+        const isBass = bass === midi;
+        const note = notes?.get(midi);
+        const position = black ? Math.max(0, Math.min(whites - 0.64, white - 0.32)) : white++;
+        const caption = names === 'all' ? (black ? pitch.replace(/\d$/, '') : pitch) : midi % 12 === 0 ? `C${octave}` : '';
+        return <button key={midi} type="button"
+          className={`key ${black ? 'black' : 'white'}${note !== undefined ? ` on fn-${color}` : ''}${isBass ? ' bass' : ''}`}
+          aria-label={pressed || !note ? pitch : tr(isBass ? '{pitch}, bass note {note}' : '{pitch}, chord tone {note}', { pitch, note })}
+          aria-pressed={pressed?.includes(midi)}
+          style={{ left: `${position * width}%`, width: `${width * (black ? 0.64 : 1)}%` }} onClick={() => onNote(midi)}>
+          {note && <span className="key-name" aria-hidden="true">{note}</span>}
+          {names !== 'none' && caption && <span className="key-oct" aria-hidden="true">{caption}</span>}
+        </button>;
+      })}
+    </div>
+  </ScrollRegion>;
+}
 
-export function Piano({ example }: { example?: { chord: ResolvedChord; voicing: Theory.Voicing } } = {}) {
+export function Piano() {
   const snapshot = useLab();
   const { state, data } = snapshot;
-  const { tr } = useText();
+  const { tx } = useText();
   const i = focusedChord(snapshot);
-  const voicing = example?.voicing ?? (state.playing && state.currentRest ? undefined : data.voicings[i]);
-  const chord = example?.chord ?? data.chords[i];
-  let white = 0;
-  return PIANO_MIDIS.map((midi) => {
-    const black = BLACK.includes(midi % 12),
-      octave = Math.floor(midi / 12) - 1;
-    const pitch = PC_NAMES[midi % 12]
-      .split('/')
-      .map((n) => n + octave)
-      .join(' / ');
-    const bass = voicing?.bass === midi,
-      on = bass || voicing?.upper.includes(midi);
-    const note = on ? toneName(chord, midi) : '';
-    const style = {
-      left: `${(white - (black ? 0.32 : 0)) * WHITE_WIDTH}%`,
-      width: `${WHITE_WIDTH * (black ? 0.64 : 1)}%`,
-    };
-    if (!black) white++;
-    return (
-      <button
-        key={midi}
-        type="button"
-        className={`key ${black ? 'black' : 'white'}${on ? ` on fn-${chord.color}` : ''}${bass ? ' bass' : ''}`}
-        aria-label={
-          on ? tr(bass ? '{pitch}, bass note {note}' : '{pitch}, chord tone {note}', { pitch, note }) : pitch
-        }
-        style={style}
-        onClick={() => Sound.playNote(midi)}
-      >
-        <span className="key-name">{note}</span>
-        {!black && midi % 12 === 0 && (
-          <span className="key-oct" aria-hidden="true">
-            C{octave}
-          </span>
-        )}
-      </button>
-    );
-  });
+  const voicing = state.playing && state.currentRest ? undefined : data.voicings[i];
+  const chord = data.chords[i];
+  const notes = voicing ? new Map([voicing.bass, ...voicing.upper].map((midi) => [midi, toneName(chord, midi)])) : undefined;
+  return <PianoKeyboard id="piano" label={tx('Piano keyboard from C2 to E6', '从 C2 到 E6 的钢琴键盘')}
+    color={chord?.color} notes={notes} bass={voicing?.bass} />;
 }
 
 export function PianoStatus() {
@@ -155,7 +165,29 @@ export function Circle({ present, onPlayed }: { present: boolean; onPlayed: (pla
     state,
     data: { key, chords },
   } = useLab();
+  return <FifthsCircle present={present} tonality={key} chords={chords} showPath={state.circlePath}
+    current={state.playing ? state.current : -1} showStats onPick={(pc, mode) => {
+      const target = Theory.makeKey(pc, mode);
+      const chord = Theory.resolve({ id: 'd0' }, target);
+      Sound.playChord(Theory.voice([chord], 'smooth')[0]);
+      const change = state.circleClick === 'key';
+      if (change) lab.setKey(pc, mode);
+      onPlayed({ name: target.name, mode, notes: chord.tones.map((tone) => tone.name), change });
+    }} />;
+}
+
+export function FifthsCircle({ present, tonality: key, chords, showPath, current, showStats = false, onPick }: {
+  present: boolean;
+  tonality: Theory.Key;
+  chords: readonly ResolvedChord[];
+  showPath: boolean;
+  current: number;
+  showStats?: boolean;
+  onPick: (pc: number, mode: Mode) => void;
+}) {
   const { tr, keyName } = useText();
+  const titleId = useId();
+  const arrowId = useId();
   const { ref, units, font, marker } = useChartSize(420, 420, present);
   const kp = FIFTHS.indexOf(key.mode === 'major' ? key.pc : (key.pc + 3) % 12);
   const near = (p: number) => [-1, 0, 1].some((d) => (kp + d + 12) % 12 === p);
@@ -176,9 +208,9 @@ export function Circle({ present, onPlayed }: { present: boolean; onPlayed: (pla
       },
     ),
   ];
-  if (state.circlePath)
+  if (showPath)
     description.push(tr("Marks on the wedges show your chords' roots, and arrows trace how they move."));
-  description.push(tr('The key and the counts of each kind of root motion are below the circle.'));
+  if (showStats) description.push(tr('The key and the counts of each kind of root motion are below the circle.'));
 
   function numeral(pc: number, ringQuality: 'maj' | 'min') {
     const d = Theory.DEFS[key.mode].find(
@@ -189,15 +221,6 @@ export function Circle({ present, onPlayed }: { present: boolean; onPlayed: (pla
     );
     return d ? Theory.resolve({ id: d.id }, key).text : '';
   }
-  function pick(pc: number, mode: Mode) {
-    const target = Theory.makeKey(pc, mode);
-    const chord = Theory.resolve({ id: 'd0' }, target);
-    Sound.playChord(Theory.voice([chord], 'smooth')[0]);
-    const change = state.circleClick === 'key';
-    if (change) lab.setKey(pc, mode);
-    onPlayed({ name: target.name, mode, notes: chord.tones.map((tone) => tone.name), change });
-  }
-
   // The progression is painted over the clickable wedges. The text is last so arrows never cover it.
   const wedges = FIFTHS.flatMap((majorPc, p) =>
     (['major', 'minor'] as const).map((mode) => {
@@ -228,10 +251,9 @@ export function Circle({ present, onPlayed }: { present: boolean; onPlayed: (pla
       };
     }),
   );
-  const pts = state.circlePath
+  const pts = showPath
     ? chords.map((chord) => polar(isMinorish(chord) ? R_IN + 7 : R_MID + 8, chordPos(chord) * 30))
     : [];
-  const current = state.playing ? state.current : -1;
   const seen = new Set<string>(),
     radius = marker * units;
   return (
@@ -241,12 +263,12 @@ export function Circle({ present, onPlayed }: { present: boolean; onPlayed: (pla
       viewBox="0 0 420 420"
       style={scaledSvg(units)}
       role="group"
-      aria-labelledby="circle-title"
+      aria-labelledby={titleId}
     >
-      <title id="circle-title">{description.join(' ')}</title>
+      <title id={titleId}>{description.join(' ')}</title>
       <defs>
         <marker
-          id="cof-arrow"
+          id={arrowId}
           viewBox="0 0 10 10"
           refX="8"
           refY="5"
@@ -267,8 +289,8 @@ export function Circle({ present, onPlayed }: { present: boolean; onPlayed: (pla
           tabIndex={0}
           role="button"
           aria-label={w.label}
-          onClick={() => pick(w.pc, w.mode)}
-          onKeyDown={(e) => activate(e, () => pick(w.pc, w.mode))}
+          onClick={() => onPick(w.pc, w.mode)}
+          onKeyDown={(e) => activate(e, () => onPick(w.pc, w.mode))}
         >
           <path d={w.path} />
         </g>
@@ -284,7 +306,7 @@ export function Circle({ present, onPlayed }: { present: boolean; onPlayed: (pla
               key={i}
               d={`M${x1} ${y1}Q${cx} ${cy} ${x2} ${y2}`}
               className="cof-link"
-              markerEnd="url(#cof-arrow)"
+              markerEnd={`url(#${arrowId})`}
             />
           );
         })}
@@ -405,14 +427,44 @@ export function Tension({ present, label }: { present: boolean; label: string })
   );
 }
 
-export function VoiceGraph({ present, noteControls = false }: { present: boolean; noteControls?: boolean }) {
+export interface VoiceColumn {
+  id: number | string;
+  name: string;
+  numeral?: string;
+  bass?: number;
+  upper: number[];
+  label: (midi: number) => string;
+  spokenName?: (midi: number) => string;
+}
+
+export function VoiceGraph({ present }: { present: boolean }) {
   const lab = useLabActions();
   const {
     state,
     data: { chords, voicings },
   } = useLab();
+  const columns = chords.map((chord, i): VoiceColumn => ({
+    id: state.prog[i].uid, name: chord.name, numeral: chord.text, ...voicings[i],
+    label: (midi) => toneName(chord, midi),
+    spokenName: (midi) => sciName(toneName(chord, midi), midi),
+  }));
+  return <VoiceLeadingChart present={present} columns={columns} current={state.playing ? state.current : -1}
+    onColumn={lab.playColumn} onNote={(midi, bass) => Sound.playNote(midi, bass)} />;
+}
+
+export function VoiceLeadingChart({ present, columns, current, links, onColumn, onNote, noteControls = false, compact = false }: {
+  present: boolean;
+  columns: readonly VoiceColumn[];
+  current: number;
+  links?: [number, number][][];
+  onColumn: (index: number) => void;
+  onNote: (midi: number, bass: boolean) => void;
+  noteControls?: boolean;
+  compact?: boolean;
+}) {
   const { tr } = useText();
   const ref = useRef<SVGSVGElement>(null);
+  const titleId = useId();
   const [size, setSize] = useState({ font: 12, marker: 5 });
   const measure = useCallback(() => {
     const font = cssPixels('--chart-font', 12),
@@ -420,7 +472,6 @@ export function VoiceGraph({ present, noteControls = false }: { present: boolean
     setSize((previous) => (previous.font === font && previous.marker === marker ? previous : { font, marker }));
   }, []);
   useMeasure(ref, measure, present);
-  const current = state.playing ? state.current : -1;
   const [flash, setFlash] = useState<{ chord: number; midi?: number } | null>(null);
   useEffect(() => {
     if (!flash) return;
@@ -431,25 +482,25 @@ export function VoiceGraph({ present, noteControls = false }: { present: boolean
   const scale = size.font / 12,
     R = size.marker,
     HIT = R * 2;
-  const COL = Math.round(104 * scale),
+  const COL = Math.round((compact ? 94 : 104) * scale),
     LEFT = Math.round(40 * scale),
-    TOP = Math.round(56 * scale),
+    TOP = Math.round((compact ? 39 : 56) * scale),
     ROW = 6.5 * scale;
-  const all = voicings.flatMap((v) => [v.bass, ...v.upper]);
+  const all = columns.flatMap(({ bass, upper }) => bass === undefined ? upper : [bass, ...upper]);
   const lo = Math.min(...all) - 2,
     hi = Math.max(...all) + 2;
-  const W = all.length ? LEFT + chords.length * COL + 12 : 10,
+  const W = all.length ? LEFT + columns.length * COL + 12 : 10,
     H = all.length ? TOP + (hi - lo) * ROW + 34 * scale : 10;
   const y = (m: number) => TOP + (hi - m) * ROW;
   const x = (i: number) => LEFT + i * COL + COL / 2;
   const cur = (i: number) => (i === current ? ' cur' : '');
   function play(i: number) {
-    lab.playColumn(i);
+    onColumn(i);
     setFlash({ chord: i });
   }
   return (
-    <svg id="vl" ref={ref} role="group" aria-labelledby="vl-title" viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
-      <title id="vl-title">
+    <svg id="vl" ref={ref} role="group" aria-labelledby={titleId} viewBox={`0 0 ${W} ${H}`} width={W} height={H}>
+      <title id={titleId}>
         {noteControls ? tr('Voice-leading graph') : tr(
           'Voice-leading graph: one column per chord, each note drawn at its pitch, with lines showing where each voice moves. The same notes are listed in the table below.',
         )}
@@ -473,8 +524,8 @@ export function VoiceGraph({ present, noteControls = false }: { present: boolean
             </Fragment>
           );
         })}
-      {chords.map((chord, i) => (
-        <Fragment key={state.prog[i].uid}>
+      {columns.map((column, i) => (
+        <Fragment key={column.id}>
           <rect
             x={LEFT + i * COL + 3}
             y="4"
@@ -486,30 +537,31 @@ export function VoiceGraph({ present, noteControls = false }: { present: boolean
             data-focus={`vl-${i}`}
             tabIndex={0}
             role="button"
-            aria-label={tr('Play chord {n}, {chord}', { n: i + 1, chord: chord.name })}
+            aria-label={tr('Play chord {n}, {chord}', { n: i + 1, chord: column.name })}
             onClick={() => play(i)}
             onKeyDown={(e) => activate(e, () => play(i))}
           >
-            <title>{tr('Play {chord}', { chord: chord.name })}</title>
+            <title>{tr('Play {chord}', { chord: column.name })}</title>
           </rect>
           <text x={x(i)} y={22 * scale} className={`vl-num${cur(i)}`}>
-            {chord.text}
+            {column.numeral}
           </text>
-          <text x={x(i)} y={38 * scale} className={`vl-chord${cur(i)}`}>
-            {chord.name}
+          <text x={x(i)} y={(compact ? 22 : 38) * scale} className={`vl-chord${cur(i)}`}>
+            {column.name}
           </text>
         </Fragment>
       ))}
-      {voicings.slice(1).map((b, previous) => {
-        const a = voicings[previous],
+      {columns.slice(1).map((b, previous) => {
+        const a = columns[previous],
           i = previous + 1,
           x1 = x(previous),
           x2 = x(i);
-        const pairs = Theory.links(a.upper, b.upper);
+        const pairs = links?.[previous] ?? Theory.links(a.upper, b.upper);
+        const bassPair = a.bass === undefined || b.bass === undefined ? [] : [[a.bass, b.bass]];
         const moved = pairs.reduce((sum, [m1, m2]) => sum + Math.abs(m1 - m2), 0);
         return (
-          <Fragment key={state.prog[i].uid}>
-            {[...pairs, [a.bass, b.bass]].map(([m1, m2], j) => {
+          <Fragment key={b.id}>
+            {[...pairs, ...bassPair].map(([m1, m2], j) => {
               const d = Math.abs(m1 - m2),
                 cls = d === 0 ? 'hold' : d <= 2 ? 'step' : 'leap';
               return (
@@ -526,17 +578,17 @@ export function VoiceGraph({ present, noteControls = false }: { present: boolean
           </Fragment>
         );
       })}
-      {voicings.map((v, i) =>
-        [v.bass, ...v.upper].map((midi, j) => {
-          const bass = j === 0,
-            note = toneName(chords[i], midi);
+      {columns.map((column, i) =>
+        (column.bass === undefined ? column.upper : [column.bass, ...column.upper]).map((midi, j) => {
+          const bass = column.bass !== undefined && j === 0,
+            note = column.label(midi);
           const ring = flash?.chord === i && (flash.midi === undefined || flash.midi === midi);
           const playNote = () => {
-            Sound.playNote(midi, bass);
+            onNote(midi, bass);
             setFlash({ chord: i, midi });
           };
           return (
-            <Fragment key={`${state.prog[i].uid}-${j}`}>
+            <Fragment key={`${column.id}-${j}`}>
               <g
                 className={`vl-hit${cur(i)}${ring ? ' ring' : ''}`}
                 data-midi={midi}
@@ -544,7 +596,7 @@ export function VoiceGraph({ present, noteControls = false }: { present: boolean
                 data-colnote={i}
                 role={noteControls ? 'button' : undefined}
                 tabIndex={noteControls ? 0 : undefined}
-                aria-label={noteControls ? `${chords[i].name} · ${sciName(note, midi)}` : undefined}
+                aria-label={noteControls ? `${column.name} · ${column.spokenName?.(midi) ?? note}` : undefined}
                 onClick={playNote}
                 onKeyDown={noteControls ? (event) => activate(event, playNote) : undefined}
               >

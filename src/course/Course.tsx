@@ -1,259 +1,381 @@
-import { useLayoutEffect, useRef, useState } from 'react';
-import type { ComponentType } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft, ArrowRight, Check, ChevronDown, ChevronRight,
+  CircleCheck, Clock3, FlaskConical, ListMusic, RotateCcw,
+} from 'lucide-react';
 import { Sound } from '../audio';
 import { useText } from '../i18n';
-import { createPracticeLab, LabContext } from '../lab';
-import { Quiz } from '../Practice';
+import * as Theory from '../theory';
+import { PaletteChord, PlaybackButton, TabStrip } from '../ui';
 import type { AppRoute } from '../routes';
-import { courseUnits, lessons, localized } from './catalog';
-import type { Lesson, StepId, UnitId } from './catalog';
-import { EditEnding, FindTonic, ListenEndings, RevealEndings } from './Endings';
-import { AnswerFeedback, ClipPlayer } from './Examine';
-import type { StepProps } from './Examine';
-import { BuildSeventh, FillPredominant, FindDominant, HearPreparation, HearSeventh, ResolveSeventh } from './Harmony';
-import { ChooseVersion, MakeA, MakeB, workClips } from './Make';
-import { CheckRest, CompareMeters, PlaceRest } from './Rhythm';
-import { FindTones, FirstSounds, SharedTones } from './Tones';
-import { BuildInKey, ChangeKey, ComparePresets } from './Transpose';
-import { ChangeBass, CompareBass, CompareVoices } from './Voicing';
-import { lessonStatus, nextLesson } from './progress';
-import type { CourseStore, LessonProgress, StepProgress } from './progress';
+import { lessons, units } from './catalog';
+import type { Lesson } from './catalog';
+import { Exercise, matches, phraseClips } from './Exercise';
+import { Examples, CourseKeyboard, useScore } from './Instruments';
+import type { CourseStore } from './progress';
+import { chords, scoreFor } from './score';
+import { Studio } from './Studio';
+import { freshProject, harmonyScore } from './studioModel';
 
-const activities: Record<StepId, ComponentType<StepProps>> = {
-  'first-sounds': FirstSounds,
-  'shared-tones': SharedTones,
-  'find-tones': FindTones,
-  'listen-endings': ListenEndings,
-  'reveal-endings': RevealEndings,
-  'edit-ending': EditEnding,
-  'find-tonic': FindTonic,
-  'compare-presets': ComparePresets,
-  'change-key': ChangeKey,
-  'build-in-g': BuildInKey,
-  'compare-voices': CompareVoices,
-  'compare-bass': CompareBass,
-  'change-bass': ChangeBass,
-  'make-a': MakeA,
-  'make-b': MakeB,
-  'choose-version': ChooseVersion,
-  'hear-preparation': HearPreparation,
-  'find-dominant': FindDominant,
-  'fill-predominant': FillPredominant,
-  'hear-seventh': HearSeventh,
-  'resolve-seventh': ResolveSeventh,
-  'build-seventh': BuildSeventh,
-  'compare-meters': CompareMeters,
-  'place-rest': PlaceRest,
-  'check-rest': CheckRest,
-};
+const number = (i: number) => String(i + 1).padStart(2, '0');
+const studyLength = [11, 19, 31, 35];
+const coverKey = Theory.makeKey(0, 'major');
+const coverChords = ['d0', 'd4', 'd5', 'd3'].map((id) => Theory.resolve({ id }, coverKey));
+const coverClip = chords(coverChords.map(({ name }) => name).join(' '));
 
-function unitProgress(unit: UnitId, progress: CourseStore['progress']) {
-  const items = lessons.filter((lesson) => lesson.unit === unit);
-  const count = items.filter((lesson) => lessonStatus(lesson, progress.lessons[lesson.id]) === 'complete').length;
-  return { items, count, started: items.some((lesson) => progress.lessons[lesson.id]) };
-}
-
-export function Course({ route, course, present }: { route: AppRoute; course: CourseStore; present: boolean }) {
-  const lesson = lessons.find((item) => item.id === route.lesson);
-  const summary = (Object.keys(courseUnits) as UnitId[]).find((unit) => courseUnits[unit].summary === route.lesson);
-  return <main className="learn-shell" id="main" tabIndex={-1}>
-    {lesson ? <LessonPage key={lesson.id} lesson={lesson} route={route} course={course} present={present} /> :
-      summary ? <CourseSummary key={summary} unit={summary} route={route} course={course} /> :
-        <CourseIndex route={route} course={course} missing={Boolean(route.lesson)} />}
+export function Course({ route, course }: { route: AppRoute; course: CourseStore }) {
+  const index = lessons.findIndex(({ id }) => id === route.lesson);
+  return <main id="main" tabIndex={-1} className="hc-shell">
+    {index >= 0 ? <LessonRoom key={route.lesson} lesson={lessons[index]} index={index} route={route} course={course} />
+      : route.lesson === 'placement' ? <Placement route={route} />
+      : route.lesson === 'works' ? <Works route={route} course={course} />
+      : <CourseHome route={route} course={course} missing={Boolean(route.lesson)} />}
   </main>;
 }
 
-function CourseIndex({ route, course, missing }: { route: AppRoute; course: CourseStore; missing: boolean }) {
-  const { tx } = useText();
-  const resume = nextLesson(course.progress);
+function CourseHome({ route, course, missing }: { route: AppRoute; course: CourseStore; missing: boolean }) {
+  const { tx: say } = useText();
+  const complete = lessons.filter(({ id }) => course.activities[id]?.complete).length;
+  const recent = lessons.findIndex(({ id }) => id === course.recent);
+  const resume = recent >= 0 && !course.activities[lessons[recent].id]?.complete
+    ? lessons[recent] : lessons.find(({ id }) => !course.activities[id]?.complete);
+  const [open, setOpen] = useState<number | null>(recent < 0 ? 0 : Math.floor(recent / 4));
   return <>
-    <div className="learn-intro">
-      <div>
-        <h1>{tx('Learn chord progressions', '从零开始学和弦进行')}</h1>
-        <p>{tx('Hear how chords fit together, build your own progression, and experiment with endings and meter. No sheet music or instrument needed.', '从听和弦怎么接开始，搭出自己的进行，再试着改变结尾和拍感。无需识谱或准备乐器。')}</p>
-        {missing && <p role="status">{tx('That lesson link is unavailable. Choose a lesson below.', '找不到该课，请从下方选一课。')}</p>}
-      </div>
-      <div className="learn-start">
-        <p>{tx('10–15 minutes per lesson', '每课 10–15 分钟')}</p>
-        <a className="btn primary" href={route.page('learn', resume?.id ?? courseUnits.advanced.summary)}>
-          {resume ? course.progress.recent ? tx('Continue learning', '继续学习') : tx('Start learning', '开始学和弦') : tx('View your course summary', '查看课程总结')}
-        </a>
-      </div>
-    </div>
-    {(Object.keys(courseUnits) as UnitId[]).map((unit) => {
-      const { items, count, started } = unitProgress(unit, course.progress);
-      const title = localized(courseUnits[unit].title, route.language);
-      const resumeUnit = started && nextLesson(course.progress, unit);
-      return <section className="learn-unit" key={unit} aria-labelledby={`learn-unit-${unit}`}>
-        <div className="learn-unit-head">
-          <h2 id={`learn-unit-${unit}`}>{title}</h2>
-          <p>{tx(`${count} of ${items.length} complete`, `已完成 ${count} / ${items.length} 课`)}</p>
-          {count === items.length ? <a href={route.page('learn', courseUnits[unit].summary)}>{tx('View summary', '查看总结')}</a> :
-            resumeUnit ? <a href={route.page('learn', resumeUnit.id)}>{tx('Continue unit', '继续本单元')}</a> :
-              <span className="learn-status">{tx('Not started', '未开始')}</span>}
-        </div>
-        <ol className="learn-syllabus" aria-label={title}>
-          {items.map((item) => {
-            const status = lessonStatus(item, course.progress.lessons[item.id]);
-            const index = lessons.findIndex((lesson) => lesson.id === item.id);
-            return <li key={item.id}>
-              <a href={route.page('learn', item.id)}>
-                <span className="learn-ordinal" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-                <span className="learn-lesson-name"><strong>{localized(item.title, route.language)}</strong><span>{localized(item.goal, route.language)}</span></span>
-                <span className={`learn-status ${status}`}>{status === 'complete' ? tx('Complete', '已完成') : status === 'reviewed' ? tx('Viewed', '已浏览') : status === 'started' ? tx('In progress', '学习中') : tx('Start', '开始')}</span>
-              </a>
-            </li>;
-          })}
-        </ol>
-      </section>;
-    })}
-  </>;
-}
-
-function LessonPage({ lesson, route, course, present }: { lesson: Lesson; route: AppRoute; course: CourseStore; present: boolean }) {
-  const { tx } = useText();
-  const progress: LessonProgress = course.progress.lessons[lesson.id] ?? { current: 0, steps: {} };
-  const index = Math.min(lesson.steps.length, Math.max(0, progress.current));
-  const current = lesson.steps[index];
-  const currentProgress = current ? progress.steps[current.id] ?? {} : {};
-  const number = lessons.findIndex((item) => item.id === lesson.id) + 1;
-  const unit = courseUnits[lesson.unit];
-  const next = lessons[number]?.unit === lesson.unit ? lessons[number] : undefined;
-  const [revision, reset] = useState(0);
-  const [confirmReset, setConfirmReset] = useState(false);
-  const stepHeading = useRef<HTMLHeadingElement>(null);
-  const focusStep = useRef(false);
-  const Activity = current && activities[current.id];
-
-  useLayoutEffect(() => {
-    course.updateLesson(lesson.id, (old) => old);
-  }, [lesson.id]);
-
-  useLayoutEffect(() => {
-    if (!focusStep.current) return;
-    focusStep.current = false;
-    stepHeading.current?.focus();
-  }, [index, revision]);
-
-  function go(to: number) {
-    Sound.silence();
-    focusStep.current = true;
-    course.updateLesson(lesson.id, (old) => ({ ...old, current: to, reviewed: old.reviewed || to === lesson.steps.length }));
-  }
-  function restart() {
-    Sound.silence();
-    focusStep.current = true;
-    setConfirmReset(false);
-    reset((n) => n + 1);
-    course.updateLesson(lesson.id, () => ({ current: 0, steps: {} }));
-  }
-  function saveStep(id: StepId, patch: Partial<StepProgress>, replace = false) {
-    course.updateLesson(lesson.id, (old) => {
-      const steps = { ...old.steps, [id]: replace ? patch : { ...old.steps[id], ...patch } };
-      if (replace || patch.passed === false && Object.hasOwn(patch, 'draft')) {
-        if (id === 'make-a') delete steps['make-b'];
-        if (id === 'make-a' || id === 'make-b') delete steps['choose-version'];
-        if (id === 'place-rest') delete steps['check-rest'];
-      }
-      return { ...old, steps };
-    });
-  }
-  return <>
-    <div className="learn-breadcrumb"><a href={route.page('learn')}>{tx('All lessons', '全部课程')}</a><span aria-hidden="true">/</span><span>{localized(unit.title, route.language)} · {tx(`Lesson ${number}`, `第 ${number} 课`)}</span></div>
-    <div className="learn-lesson-head">
-      <h1>{localized(lesson.title, route.language)}</h1>
-      <p>{localized(lesson.goal, route.language)}</p>
-    </div>
-    <div className="learn-layout">
-      <aside aria-label={tx('Lesson steps', '本课步骤')}>
-        <ol className="learn-steps">
-          {lesson.steps.map((step, stepIndex) => <li key={step.id}>
-            <button className="learn-step-link" type="button" aria-current={stepIndex === index ? 'step' : undefined} onClick={() => go(stepIndex)}>
-              <span aria-hidden="true">{progress.steps[step.id]?.passed ? '✓' : stepIndex + 1}</span>
-              <span>{localized(step.title, route.language)}{progress.steps[step.id]?.passed && <span className="visually-hidden">{tx(' · complete', ' · 已完成')}</span>}</span>
-            </button>
-          </li>)}
-        </ol>
-        <button className="btn ghost learn-restart" type="button" aria-expanded={confirmReset} onClick={() => setConfirmReset(!confirmReset)}>{tx('Restart lesson', '重做本课')}</button>
-        {confirmReset && <div className="learn-reset-confirm">
-          <p>{tx('Start this lesson again with a fresh draft?', '用新的草稿重新开始本课？')}</p>
-          <div className="learn-actions"><button className="btn" type="button" onClick={restart}>{tx('Restart', '重新开始')}</button><button className="btn ghost" type="button" onClick={() => setConfirmReset(false)}>{tx('Cancel', '取消')}</button></div>
-        </div>}
-      </aside>
-      <section className="learn-work" aria-labelledby="learn-step-title">
-        {current && Activity ? <>
-          <h2 id="learn-step-title" tabIndex={-1} ref={stepHeading}>{localized(current.title, route.language)}</h2>
-          <div className="learn-activity">
-            <Activity key={`${current.id}:${currentProgress.variant ?? 0}:${revision}`} progress={currentProgress} present={present}
-              previous={(id) => progress.steps[id]}
-              patch={(patch) => saveStep(current.id, patch)} />
-          </div>
-          <div className="learn-step-footer">
-            <button className="btn ghost" type="button" disabled={index === 0} onClick={() => go(index - 1)}>{tx('Back', '上一步')}</button>
-            <div className="learn-actions">
-              <button className="btn ghost" type="button" onClick={() => {
-                Sound.silence();
-                focusStep.current = true;
-                reset((n) => n + 1);
-                saveStep(current.id, {}, true);
-              }}>{tx('Reset this step', '恢复本步')}</button>
-              <button className={currentProgress.passed ? 'btn primary' : 'btn ghost'} type="button" onClick={() => go(index + 1)}>
-                {currentProgress.passed ? index + 1 === lesson.steps.length ? tx('Finish lesson', '结束本课') : tx('Next step', '下一步') : tx('Skip this step', '跳过本步')}
-              </button>
-            </div>
-          </div>
-        </> : <>
-          <h2 id="learn-step-title" tabIndex={-1} ref={stepHeading}>{lessonStatus(lesson, progress) === 'complete' ? tx('Lesson complete', '本课已完成') : tx('Lesson viewed', '本课已浏览')}</h2>
-          <p>{lessonStatus(lesson, progress) === 'complete' ? localized(lesson.goal, route.language) : tx('You can revisit any unchecked step to complete this lesson.', '可以回到还未完成的步骤，继续做完练习。')}</p>
-          <div className="learn-actions">
-            <button className="btn" type="button" onClick={() => go(Math.max(0, lesson.steps.findIndex(({ id }) => !progress.steps[id]?.passed)))}>{tx('Review the steps', '回看步骤')}</button>
-            <a className="btn primary" href={route.page('learn', next?.id ?? unit.summary)}>
-              {next ? tx('Next lesson', '下一课') : lesson.unit === 'intro' ? tx('Beginner summary', '入门总结') : tx('Advanced summary', '进阶总结')}
+    <section className="card controls hc-overview" aria-labelledby="hc-title">
+      <div className="grid-2 hc-intro-grid">
+        <div className="hc-intro">
+          <h1 id="hc-title">{say('Learn harmony by ear', '从零开始学和声')}</h1>
+          <p className="lede">{say('Play your first notes, hear how chords fit together, and write two harmonies for one melody.', '从弹第一个音开始，听懂和弦为什么这样接，最后为同一条旋律写出两种和声。')}</p>
+          <div className="actions">
+            <a className="btn primary" href={route.page('learn', resume?.id ?? 'works')}>
+              {resume ? recent >= 0 ? say('Continue learning', '继续学习') : say('Start learning', '开始学习') : say('View projects', '查看作品')}
+              <ArrowRight size="1em" aria-hidden="true" />
             </a>
+            <a className="btn" href={route.page('learn', 'placement')}>{say('Find my starting point', '测一测从哪里开始')}</a>
           </div>
-          {lesson.id === 'transpose' && <ReviewQuiz />}
-        </>}
+          <div className="stat-row">
+            <span>{say('9 units · 36 lessons', '9 个单元 · 36 课')}</span>
+            <span className="hc-time"><Clock3 size="1em" aria-hidden="true" /> {say('8–12 hours', '约 8–12 小时')}</span>
+          </div>
+        </div>
+        <CoverPlayer href={route.labSection('progression')} />
+      </div>
+    </section>
+    {missing && <p role="status" className="hc-feedback">{say('That lesson is unavailable. Choose a lesson below.', '找不到该课，可以从下方选择一课。')}</p>}
+    <div className="hc-curriculum">
+      <section className="card controls hc-syllabus" aria-labelledby="hc-syllabus-title">
+        <div className="panel-head">
+          <div className="panel-title">
+            <h2 id="hc-syllabus-title">{say('Course outline', '课程目录')}</h2>
+            <span className="card-sub">{say('36 lessons', '共 36 课')}</span>
+          </div>
+        </div>
+        <div className="hc-units">
+          {units.map((unit, i) => {
+            const items = lessons.slice(i * 4, i * 4 + 4);
+            const done = items.filter(({ id }) => course.activities[id]?.complete).length;
+            const expanded = open === i;
+            return <section key={unit.id} className="hc-unit" data-open={expanded}>
+              <h3><button type="button" aria-expanded={expanded} aria-controls={`unit-${unit.id}`} onClick={() => setOpen(expanded ? null : i)}>
+                <span className="hc-unit-number">{number(i)}</span>
+                <span className="hc-unit-title">{say(...unit.title)}<small>{say(...unit.goal)}</small></span>
+                <span className="hc-unit-count">{done}/4</span>
+                <ChevronDown size={18} className="hc-unit-chevron" />
+              </button></h3>
+              <ol id={`unit-${unit.id}`} hidden={!expanded}>
+                {items.map((lesson, j) => <li key={lesson.id}>
+                  <a href={route.page('learn', lesson.id)}>
+                    <span className="hc-lesson-number">{number(i * 4 + j)}</span>
+                    <span>{say(...lesson.title)}</span>
+                    {course.activities[lesson.id]?.complete
+                      ? <CircleCheck size={17} className="hc-done" aria-label={say('Completed', '已完成')} />
+                      : course.activities[lesson.id]?.visited
+                        ? <small className="card-sub">{course.activities[lesson.id]?.stage === 'practice' ? say('In progress', '学习中') : say('Viewed', '已浏览')}</small>
+                        : <ChevronRight size={17} />}
+                  </a>
+                </li>)}
+              </ol>
+            </section>;
+          })}
+        </div>
       </section>
+      <aside className="hc-overview-aside">
+        <section className="card controls hc-progress">
+          <h2>{say('Your progress', '学习进度')}</h2>
+          <p>{say(`${complete} of 36 completed`, `已完成 ${complete} / 36 课`)}</p>
+          <progress aria-label={say('Course progress', '课程进度')} value={complete} max={36} />
+          {resume && <a href={route.page('learn', resume.id)}>{say(...resume.title)} <ArrowRight size={15} /></a>}
+        </section>
+        <a className="btn hc-works-link" href={route.page('learn', 'works')}>
+          <ListMusic size={20} /> <span>{say('My projects', '我的作品')}</span><ChevronRight size={16} />
+        </a>
+      </aside>
     </div>
   </>;
 }
 
-export function ReviewQuiz() {
-  const { tx } = useText();
-  const [practice] = useState(createPracticeLab);
-  return <details className="learn-review" onToggle={(event) => { if (!event.currentTarget.open) Sound.silence(); }}><summary>{tx('Review with ear training', '打开听力训练复习')}</summary>
-    <LabContext.Provider value={practice}>
-      <Quiz allowLoad={false} renderFeedback={(outcome, detail) => <AnswerFeedback outcome={outcome} detail={detail} />} />
-    </LabContext.Provider>
-  </details>;
+function CoverPlayer({ href }: { href: string }) {
+  const { tx: say } = useText();
+  const player = useScore();
+  const [selected, setSelected] = useState(0);
+  const active = player.playing === 'progression' && player.cursor >= 0 ? player.cursor : selected;
+  const { pitches, bass } = coverClip.frames[active];
+  return <section className="hc-cover" aria-labelledby="hc-cover-title">
+    <div className="panel-head">
+      <h2 id="hc-cover-title">{say('Hear a four-chord loop', '听一条四和弦循环')}</h2>
+      <PlaybackButton playing={player.playing === 'progression'} onClick={() => player.play('progression', { ...scoreFor(coverClip), loop: true })}>
+        {player.playing === 'progression' ? say('Stop', '停止') : say('Play', '播放')}
+      </PlaybackButton>
+    </div>
+    <div className="pal">
+      {coverChords.map((chord, i) => <PaletteChord key={chord.name} chord={chord} aria-pressed={active === i}
+        onClick={() => { setSelected(i); player.play(chord.name, scoreFor({ frames: [coverClip.frames[i]] })); }} />)}
+    </div>
+    <CourseKeyboard from={48} to={76} active={bass === undefined ? pitches : [bass, ...pitches]} bass={bass}
+      color={coverChords[active].color} names={false} />
+    <a className="hc-context-link" href={href}><FlaskConical size="1em" aria-hidden="true" /> {say('Build a progression in the lab', '去和弦实验搭建进行')}</a>
+  </section>;
 }
 
-function CourseSummary({ unit, route, course }: { unit: UnitId; route: AppRoute; course: CourseStore }) {
-  const { tx } = useText();
-  const { items, count } = unitProgress(unit, course.progress);
-  const advanced = nextLesson(course.progress, 'advanced');
-  const advancedStarted = unitProgress('advanced', course.progress).started;
-  const [playback, setPlayback] = useState<StepProgress>({});
-  const work = course.progress.lessons.make?.steps;
-  const clips = workClips(work?.['make-a'], work?.['make-b']);
-  return <section className="learn-work learn-summary">
-    <h1>{unit === 'intro' ? tx('Beginner summary', '入门总结') : tx('Advanced summary', '进阶总结')}</h1>
-    <p>{tx(`${count} of ${items.length} lessons complete`, `已完成 ${count} / ${items.length} 课`)}</p>
-    {count === items.length && <p className="learn-status complete">{unit === 'intro' ? tx('Beginner complete', '入门已完成') : tx('Advanced complete', '进阶已完成')}</p>}
-    <ul className="learn-results">{items.map((lesson) => <li key={lesson.id}>
-      <a href={route.page('learn', lesson.id)}>{localized(lesson.title, route.language)}</a>
-      <span>{lessonStatus(lesson, course.progress.lessons[lesson.id]) === 'complete' ? tx('Complete', '已完成') : tx('Open lesson', '打开课程')}</span>
-    </li>)}</ul>
-    {unit === 'intro' && clips.length > 0 && <>
-      <h2>{tx('Your two endings', '你的两个结尾')}</h2>
-      <ClipPlayer clips={clips} progress={playback} patch={(patch) => setPlayback((old) => ({ ...old, ...patch }))} showNumerals loopable />
-    </>}
-    {unit === 'intro' && <ReviewQuiz />}
-    <div className="learn-actions">
-      <a className="btn" href={route.page('learn')}>{tx('All lessons', '全部课程')}</a>
-      {unit === 'intro' && <a className="btn primary" href={route.page('learn', advanced?.id ?? courseUnits.advanced.summary)}>
-        {advanced ? advancedStarted ? tx('Continue advanced lessons', '继续进阶') : tx('Start advanced lessons', '开始进阶') : tx('Advanced summary', '进阶总结')}
-      </a>}
+function LessonRoom({ route, course, lesson, index }: { route: AppRoute; course: CourseStore; lesson: Lesson; index: number }) {
+  const { tx: say } = useText();
+  const progress = course.activities[lesson.id] ?? {};
+  const stage = progress.stage ?? 'listen';
+  const unit = units[Math.floor(index / 4)];
+  const position = Math.floor(index / 4) * 4;
+  const questionIndex = progress.question ?? 0;
+  const question = questionIndex === 0 && progress.retry && lesson.retry ? lesson.retry.question : lesson.questions[questionIndex];
+  const facingStudio = Boolean(lesson.studio && !progress.studioPassed);
+  const [reset, setReset] = useState(false);
+  const [notice, setNotice] = useState('');
+  const heading = useRef<HTMLHeadingElement>(null);
+  const hasMoved = useRef(false);
+
+  useEffect(() => {
+    course.patch(lesson.id, { visited: true });
+  }, [lesson.id]);
+  useEffect(() => {
+    if (!hasMoved.current) return;
+    hasMoved.current = false;
+    heading.current?.focus({ preventScroll: true });
+  }, [stage, questionIndex, facingStudio]);
+
+  const answer = progress.answers?.[questionIndex] ?? [];
+  const project = lesson.studio
+    ? course.projects[lesson.id] ?? freshProject(lesson.studio, lesson.studio === 'final' ? course.projects['first-draft'] : undefined) : undefined;
+
+  function go(next: typeof stage, focus = true) {
+    hasMoved.current = focus;
+    Sound.silence();
+    setNotice('');
+    course.patch(lesson.id, { stage: next });
+  }
+
+  function finish() {
+    hasMoved.current = true;
+    Sound.silence();
+    course.patch(lesson.id, { stage: 'complete', complete: true });
+  }
+
+  function check() {
+    if (!question) return;
+    if (!matches(question, answer)) {
+      course.patch(lesson.id, { attempts: { ...progress.attempts, [questionIndex]: (progress.attempts?.[questionIndex] ?? 0) + 1 } });
+      return;
+    }
+    const passed = [...new Set([...(progress.passed ?? []), questionIndex])];
+    if (questionIndex + 1 === lesson.questions.length) {
+      course.patch(lesson.id, { passed });
+      finish();
+    } else {
+      hasMoved.current = true;
+      Sound.silence();
+      setNotice(say('Correct. Try the next part.', '答对了，继续下一题。'));
+      course.patch(lesson.id, { passed, question: questionIndex + 1 });
+    }
+  }
+
+  return <>
+    <div className="hc-breadcrumb">
+      <a href={route.page('learn')}><ArrowLeft size={16} /> {say('All lessons', '全部课程')}</a>
+      <ChevronRight size={15} /><span>{say(...unit.short)}</span>
     </div>
+    <div className="hc-room">
+      <aside className="card controls hc-room-aside">
+        <div className="hc-room-unit"><span className="hc-unit-number">{number(Math.floor(index / 4))}</span>
+          <h2>{say(...unit.title)}</h2></div>
+        <nav aria-label={say('Lessons in this unit', '本单元课程')}>
+          {lessons.slice(position, position + 4).map((item, i) => <a key={item.id} href={route.page('learn', item.id)} aria-current={item.id === lesson.id ? 'page' : undefined}>
+            <span className="hc-lesson-number">{number(position + i)}</span><span>{say(...item.title)}</span>
+            {course.activities[item.id]?.complete && <Check className="hc-done" size={16} />}
+          </a>)}
+        </nav>
+      </aside>
+      <article className="hc-lesson">
+        <header className="hc-lesson-header">
+          <div className="hc-lesson-meta"><span>{say(`Lesson ${number(index)}`, `第 ${number(index)} 课`)}</span><span><Clock3 size={14} /> {index === 35 ? '35–45' : studyLength.includes(index) ? '20–25' : '12–18'} {say('min', '分钟')}</span></div>
+          <h1>{say(...lesson.title)}</h1>
+          <p>{say(...lesson.goal)}</p>
+        </header>
+        <TabStrip active={stage} label={say('Lesson steps', '课程步骤')} onChange={(next) => go(next, false)} tabs={[
+          { value: 'listen', text: say('Listen & observe', '听与观察'), id: 'hc-listen-tab', controls: 'hc-listen-panel' },
+          { value: 'practice', text: say('Try it', '动手练习'), id: 'hc-practice-tab', controls: 'hc-practice-panel' },
+          { value: 'complete', text: say('Review', '回顾'), id: 'hc-review-tab', controls: 'hc-review-panel', disabled: !progress.complete },
+        ]} />
+        <h2 ref={heading} tabIndex={-1} className="visually-hidden">
+          {stage === 'listen' ? say('Listen and observe', '听与观察') : stage === 'practice' ? say('Practice', '动手练习') : say('Lesson complete', '本课完成')}
+        </h2>
+        <div className="tabpanel hc-lesson-body" id="hc-listen-panel" role="tabpanel" aria-labelledby="hc-listen-tab"
+          hidden={stage !== 'listen'} tabIndex={0}>
+          {stage === 'listen' && <>
+            {lesson.clips.length > 0 && <Examples clips={lesson.clips} feature={lesson.feature} present={route.present} />}
+            {lesson.prediction && <fieldset className="hc-prediction">
+              <legend>{say(...lesson.prediction.prompt)}</legend>
+              {[...lesson.prediction.choices, ['I’m not sure yet', '暂时听不出来'] as const].map((choice, i) =>
+                <button className="chip" key={choice[0]} type="button" aria-pressed={progress.prediction === i}
+                  onClick={() => course.patch(lesson.id, { prediction: i })}>{say(...choice)}</button>)}
+            </fieldset>}
+            <div className="hc-observation">
+              {lesson.clips.length > 0
+                ? <details><summary>{say('What changed?', '听完看看哪里变了')}</summary><p>{say(...lesson.notice)}</p></details>
+                : <><strong>{say('Before you start', '动手之前')}</strong><p>{say(...lesson.notice)}</p></>}
+            </div>
+            <div className="actions">
+              <button type="button" className="btn primary" onClick={() => go('practice')}>{say('Try it', '动手练习')} <ArrowRight size={16} /></button>
+            </div>
+          </>}
+        </div>
+        <div className="tabpanel hc-lesson-body" id="hc-practice-panel" role="tabpanel" aria-labelledby="hc-practice-tab"
+          hidden={stage !== 'practice'} tabIndex={0}>
+          {stage === 'practice' && <>
+            {facingStudio && lesson.studio && project
+              ? <Studio kind={lesson.studio} project={project} save={(value) => course.saveProject(lesson.id, value)} onPass={() => {
+                  course.saveProject(lesson.id, project);
+                  course.patch(lesson.id, { studioPassed: true });
+                  if (lesson.questions.length === 0) finish();
+                  else setNotice(say('Project saved. Now try the transfer questions.', '作品已保存。接着做迁移题。'));
+                }} />
+              : question
+                ? <>
+                    {lesson.questions.length > 1 && <p className="hc-question-count">{say(`Exercise ${questionIndex + 1} of ${lesson.questions.length}`, `练习 ${questionIndex + 1} / ${lesson.questions.length}`)}</p>}
+                    {notice && <p className="hc-inline-success" role="status"><Check size={16} /> {notice}</p>}
+                    <Exercise key={`${questionIndex}-${Boolean(progress.retry)}`} question={question} answer={answer} attempts={progress.attempts?.[questionIndex] ?? 0}
+                      onAnswer={(next) => course.patch(lesson.id, { answers: { ...progress.answers, [questionIndex]: next } })} onCheck={check} />
+                    {lesson.retry && questionIndex === 0 && !progress.retry && (progress.attempts?.[0] ?? 0) > 1 && <div className="hc-observation">
+                      <details><summary>{say('See a worked example', '看一个分步示例')}</summary><p>{say(...lesson.retry.example)}</p>
+                        <button className="btn" type="button" onClick={() => {
+                          Sound.silence();
+                          course.patch(lesson.id, { retry: true, answers: { ...progress.answers, 0: [] }, attempts: { ...progress.attempts, 0: 0 } });
+                        }}>{say('Try a fresh example', '换一个新例子试试')}</button>
+                      </details>
+                    </div>}
+                  </>
+                : <div className="actions"><button className="btn primary" type="button" onClick={finish}>{say('Back to review', '返回回顾')} <ArrowRight size={16} /></button></div>}
+          </>}
+        </div>
+        <div className="tabpanel hc-lesson-body hc-complete card controls" id="hc-review-panel" role="tabpanel" aria-labelledby="hc-review-tab"
+          hidden={stage !== 'complete'} tabIndex={0}>
+          {stage === 'complete' && <>
+            <span className="hc-complete-icon"><Check size={25} /></span>
+            <h2>{say('Lesson complete', '本课已完成')}</h2>
+            <p>{say(...lesson.notice)}</p>
+            <div className="actions">
+              <a className="btn primary" href={route.page('learn', lessons[index + 1]?.id ?? 'works')}>
+                {lessons[index + 1] ? say('Next lesson', '下一课') : say('View my projects', '查看我的作品')} <ArrowRight size={16} />
+              </a>
+              <button type="button" className="btn" onClick={() => setReset(!reset)} aria-expanded={reset}><RotateCcw size={15} /> {say('Practise again', '再练一遍')}</button>
+              {lesson.studio && <button type="button" className="btn" onClick={() => {
+                hasMoved.current = true;
+                course.patch(lesson.id, { stage: 'practice', studioPassed: false, complete: false, question: 0, passed: [] });
+              }}>{say('Edit saved project', '编辑已保存的作品')}</button>}
+            </div>
+            {reset && <div className="actions">
+              <button type="button" className="btn" onClick={() => { course.reset(lesson.id); setReset(false); go('listen'); }}>{say('Start this lesson again', '重新开始本课')}</button>
+              <button type="button" className="btn ghost" onClick={() => setReset(false)}>{say('Cancel', '取消')}</button>
+            </div>}
+          </>}
+        </div>
+      </article>
+    </div>
+  </>;
+}
+
+function Placement({ route }: { route: AppRoute }) {
+  const { tx: say } = useText();
+  const checks = [lessons[0].questions[1], lessons[2].questions[0], lessons[4].questions[0]];
+  const [step, setStep] = useState(0);
+  const [answer, setAnswer] = useState<number[]>([]);
+  const [correct, setCorrect] = useState<boolean[]>([]);
+  const question = checks[step];
+  const start = correct[0] && correct[1] ? correct[2] ? 5 : 4 : 0;
+  return <section className="hc-standalone">
+    <a className="hc-back" href={route.page('learn')}><ArrowLeft size={16} /> {say('Course outline', '课程目录')}</a>
+    <h1>{say('Find your starting point', '测一测从哪里开始')}</h1>
+    {question
+      ? <>
+          <p className="card-sub">{say(`Question ${step + 1} of 3`, `第 ${step + 1} / 3 题`)}</p>
+          <Exercise key={step} question={question} answer={answer} attempts={0} onAnswer={setAnswer} onCheck={() => {
+            Sound.silence();
+            setCorrect([...correct, matches(question, answer)]); setAnswer([]); setStep(step + 1);
+          }} />
+        </>
+      : <div className="hc-lesson-body">
+          <p>{say(`Recommended first lesson · ${say(...lessons[start].title)}`, `建议从这课开始 · ${say(...lessons[start].title)}`)}</p>
+          <a className="btn primary" href={route.page('learn', lessons[start].id)}>{say('Open lesson', '打开课程')} <ArrowRight size={16} /></a>
+        </div>}
+  </section>;
+}
+
+function Works({ route, course }: { route: AppRoute; course: CourseStore }) {
+  const { tx: say } = useText();
+  const player = useScore();
+  const works = Object.entries(course.projects).filter(([id]) => lessons.some((lesson) => lesson.id === id && lesson.studio));
+  const phrases = lessons.flatMap((lesson) => {
+    const activity = course.activities[lesson.id];
+    const firstQuestion = lesson.questions[0];
+    if (!activity?.passed?.includes(0) || !firstQuestion || !activity.answers?.[0]) return [];
+    const clips = phraseClips(firstQuestion, activity.answers[0]);
+    return clips.length > 0 ? [{ lesson, clips }] : [];
+  });
+  return <section className="hc-standalone hc-works">
+    <a className="hc-back" href={route.page('learn')}><ArrowLeft size={16} /> {say('Course outline', '课程目录')}</a>
+    <h1>{say('My projects', '我的作品')}</h1>
+    {works.length === 0 && phrases.length === 0
+      ? <div className="hc-lesson-body">
+          <p>{say('Your arrangement drafts appear here after you edit or save them.', '编辑或保存编配草稿后，可以在这里重新打开和试听。')}</p>
+          <a className="btn" href={route.page('learn', 'accompaniment')}>{say('Open the arrangement lesson', '打开编配练习')} <ArrowRight size={16} /></a>
+        </div>
+      : works.map(([id, project]) => {
+          const lesson = lessons.find((item) => item.id === id)!;
+          return <div className="card controls hc-project-saved" key={id}>
+            <h2>{say(...lesson.title)}</h2>
+            <p>{say(`${project.melody.length} bars · G major`, `${project.melody.length} 小节 · G 大调`)}</p>
+            <div className="actions">
+              {(['a', 'b'] as const).slice(0, lesson.studio === 'draft' ? 1 : 2).map((side) => {
+                const key = `${id}-${side}`;
+                return <PlaybackButton key={key} playing={player.playing === key} onClick={() => player.play(key, harmonyScore(project, side, 'all', false))}>
+                  {player.playing === key ? say('Stop', '停止') : say(`Play ${side.toUpperCase()}`, `试听 ${side.toUpperCase()}`)}
+                </PlaybackButton>;
+              })}
+              <a className="btn ghost" href={route.page('learn', id)}>{say('Open lesson', '打开课程')} <ArrowRight size={16} /></a>
+            </div>
+            {project.explanation && <p>{project.explanation}</p>}
+          </div>;
+        })}
+    {phrases.map(({ lesson, clips }) => <div className="card controls hc-project-saved" key={lesson.id}>
+      <h2>{say(...lesson.title)}</h2>
+      <div className="actions">
+        {clips.map((clip, index) => {
+          if (!clip) return null;
+          const version = index === 0 ? 'A' : 'B';
+          const key = `${lesson.id}-${version}`;
+          return <PlaybackButton key={key} playing={player.playing === key} onClick={() => player.play(key, scoreFor(clip))}>
+            {player.playing === key ? say(`Stop ${version}`, `停止 ${version}`) : say(`Play ${version}`, `试听 ${version}`)}
+          </PlaybackButton>;
+        })}
+        <a className="btn ghost" href={route.page('learn', lesson.id)}>{say('Open lesson', '打开课程')} <ArrowRight size={16} /></a>
+      </div>
+    </div>)}
+    <a className="hc-back" href={route.page('learn', 'final-project')}><ArrowRight size={16} /> {say('Go to the final project', '前往结课作品')}</a>
   </section>;
 }

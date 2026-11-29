@@ -4,7 +4,7 @@ import { METERS } from './data';
 import { useText } from './i18n';
 import { focusedChord, lab, useLab, useSoundPlaying } from './lab';
 import * as Theory from './theory';
-import { PlaybackIcon } from './ui';
+import { PlaybackButton } from './ui';
 
 export function Transport() {
   const { state, data } = useLab();
@@ -35,15 +35,9 @@ export function Transport() {
       <div className="panel-head">
         <h2 id="controls-title">{tx('Playback and Key', '播放与调性')}</h2>
         <div className="transport">
-          <button
-            type="button"
-            id="play"
-            className="btn primary btn-play"
-            onClick={busy ? lab.stop : lab.play}
-          >
-            <PlaybackIcon playing={busy} />
-            <span>{tr(busy ? 'Stop' : 'Play')}</span>
-          </button>
+          <PlaybackButton primary playing={busy} id="play" className="btn-play" onClick={busy ? lab.stop : lab.play}>
+            {tr(busy ? 'Stop' : 'Play')}
+          </PlaybackButton>
           <label className="check">
             <input
               type="checkbox"

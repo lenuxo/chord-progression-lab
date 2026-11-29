@@ -3,6 +3,13 @@ import type { Voicing } from './theory';
 
 export const PATTERNS = ['sustain', 'pulse', 'arpeggio', 'oompah'] as const;
 export type Pattern = (typeof PATTERNS)[number];
+export interface ScoreNote {
+  midi: number;
+  at: number;
+  beats: number;
+  part?: 'bass' | 'chord' | 'melody';
+  strength?: number;
+}
 export interface Song {
   voicings: Voicing[];
   spans: { start: number; end: number }[];
@@ -510,6 +517,47 @@ function playNote(midi: number, asBass?: boolean) {
   else keys(output, midi, t, 0.9, 0.85);
 }
 
+function playScore({ notes, beats, tempo, marks = [], loop = false, onMark, onEnd }: {
+  notes: ScoreNote[];
+  beats: number;
+  tempo: number;
+  marks?: number[];
+  loop?: boolean;
+  onMark?: (index: number) => void;
+  onEnd?: () => void;
+}) {
+  if (beats <= 0 || tempo <= 0) return;
+  init();
+  silence();
+  const bus = ctx.createGain();
+  bus.connect(master);
+  const r: Run = { bus, timers: [] };
+  run = r;
+  const seconds = 60 / tempo;
+  const schedule = (start: number) => {
+    r.timers = [];
+    for (const note of notes) {
+      const at = start + note.at * seconds;
+      const duration = Math.min(note.beats, beats - note.at) * seconds;
+      if (duration <= 0) continue;
+      const velocity = (note.strength ?? 1) * (note.part === 'melody' ? 0.9 : 0.67);
+      if (note.part === 'bass') bass(bus, note.midi, at, duration * 0.96, velocity);
+      else keys(bus, note.midi, at, duration * 0.96, velocity);
+    }
+    marks.forEach((beat, index) => later(r, start + beat * seconds, () => {
+      if (run === r) onMark?.(index);
+    }));
+    const end = start + beats * seconds;
+    later(r, loop ? end - 0.045 : end, () => {
+      if (run !== r) return;
+      if (loop) schedule(Math.max(end, ctx.currentTime + 0.005));
+      else { stop(); onEnd?.(); }
+    });
+  };
+  schedule(ctx.currentTime + 0.055);
+  notify();
+}
+
 export const Sound = {
   start,
   stop,
@@ -517,6 +565,7 @@ export const Sound = {
   sequence,
   playChord,
   playNote,
+  playScore,
   setBass,
   setVolume,
   barSeconds,

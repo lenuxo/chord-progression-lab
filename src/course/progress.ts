@@ -1,102 +1,70 @@
-import { useRef, useState } from 'react';
-import type { ChordInstance } from '../theory';
-import type { Pattern } from '../audio';
-import { lessons } from './catalog';
-import type { Lesson, LessonId, StepId, UnitId } from './catalog';
+import { useState } from 'react';
+import type { Project } from './studioModel';
 
-export interface Draft {
-  tonic: number;
-  chords: ChordInstance[];
-  voicing?: 'smooth' | 'block';
-  meter?: string;
-  tempo?: number;
-  pattern?: Pattern;
+export type Answer = number[];
+export interface Activity {
+  stage?: 'listen' | 'practice' | 'complete';
+  question?: number;
+  answers?: Record<number, Answer>;
+  attempts?: Record<number, number>;
+  passed?: number[];
+  complete?: boolean;
+  visited?: boolean;
+  studioPassed?: boolean;
+  prediction?: number;
+  retry?: boolean;
 }
 
-export interface StepProgress {
-  passed?: boolean;
-  listened?: string[];
-  visual?: boolean;
-  guide?: boolean;
-  choice?: string;
-  selected?: string[];
-  attempts?: number;
-  wrong?: boolean;
-  variant?: number;
-  draft?: Draft;
-  closing?: string;
-  looping?: string;
-  reason?: string;
-  reasonNote?: string;
+interface CourseState {
+  activities: Record<string, Activity>;
+  recent?: string;
+  projects: Record<string, Project>;
 }
 
-export interface LessonProgress {
-  current: number;
-  reviewed?: boolean;
-  steps: Partial<Record<StepId, StepProgress>>;
-}
+const STORE = 'progression-lab-harmony-course';
+const empty: CourseState = { activities: {}, projects: {} };
 
-export interface CourseProgress {
-  recent?: LessonId;
-  recentByUnit?: Partial<Record<UnitId, LessonId>>;
-  lessons: Partial<Record<LessonId, LessonProgress>>;
-}
-
-const STORE = 'chord-progression-lab-course-v1';
-export const emptyLesson: LessonProgress = { current: 0, steps: {} };
-
-function readProgress(): CourseProgress {
+function load(): CourseState {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(STORE) ?? 'null');
-    if (saved && typeof saved === 'object' && 'lessons' in saved && saved.lessons && typeof saved.lessons === 'object') {
-      const course = saved as CourseProgress;
-      return Object.keys(course.lessons).every((id) => {
-        const item = course.lessons[id as LessonId];
-        return item && Number.isInteger(item.current) && item.steps && typeof item.steps === 'object';
-      }) ? course : { lessons: {} };
-    }
-  } catch {
-    /* Learning still works in the current tab when storage is unavailable. */
-  }
-  return { lessons: {} };
-}
-
-export function lessonStatus(lesson: Lesson, progress?: LessonProgress) {
-  if (!progress) return 'new';
-  if (lesson.steps.every(({ id }) => progress.steps[id]?.passed)) return 'complete';
-  return progress.reviewed ? 'reviewed' : 'started';
-}
-
-export function nextLesson(progress: CourseProgress, unit?: UnitId) {
-  const available = unit ? lessons.filter((lesson) => lesson.unit === unit) : lessons;
-  const recentId = (unit && progress.recentByUnit?.[unit]) || progress.recent;
-  const recent = available.find((lesson) => lesson.id === recentId);
-  if (recent && lessonStatus(recent, progress.lessons[recent.id]) === 'started') return recent;
-  return available.find((lesson) => lessonStatus(lesson, progress.lessons[lesson.id]) !== 'complete');
+    const data = JSON.parse(localStorage.getItem(STORE) ?? 'null') as CourseState | null;
+    if (data?.activities && data.projects) return data;
+  } catch { /* Learning is available without browser storage. */ }
+  return empty;
 }
 
 export function useCourseProgress() {
-  const [progress, setProgress] = useState(readProgress);
-  const current = useRef(progress);
+  const [state, setState] = useState(load);
 
-  function updateLesson(id: LessonId, update: (lesson: LessonProgress) => LessonProgress) {
-    const previous = current.current;
-    const unit = lessons.find((lesson) => lesson.id === id)?.unit;
-    const next: CourseProgress = {
-      ...previous,
-      recent: id,
-      recentByUnit: unit ? { ...previous.recentByUnit, [unit]: id } : previous.recentByUnit,
-      lessons: { ...previous.lessons, [id]: update(previous.lessons[id] ?? emptyLesson) },
-    };
-    current.current = next;
-    setProgress(next);
-    try {
-      localStorage.setItem(STORE, JSON.stringify(next));
-    } catch {
-      /* Keep the in-memory copy for navigation within this tab. */
-    }
+  function update(change: (previous: CourseState) => CourseState) {
+    setState((previous) => {
+      const next = change(previous);
+      try { localStorage.setItem(STORE, JSON.stringify(next)); }
+      catch { /* The current session still keeps its work. */ }
+      return next;
+    });
   }
-  return { progress, updateLesson };
+
+  return {
+    ...state,
+    patch(id: string, changes: Partial<Activity>) {
+      update((previous) => ({
+        ...previous, recent: id,
+        activities: { ...previous.activities, [id]: { ...previous.activities[id], ...changes } },
+      }));
+    },
+    reset(id: string) {
+      update((previous) => ({
+        ...previous, recent: id,
+        activities: { ...previous.activities, [id]: { visited: true } },
+      }));
+    },
+    saveProject(id: string, project: Project) {
+      update((previous) => ({
+        ...previous, recent: id,
+        projects: { ...previous.projects, [id]: project },
+      }));
+    },
+  };
 }
 
 export type CourseStore = ReturnType<typeof useCourseProgress>;
