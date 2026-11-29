@@ -563,7 +563,7 @@ export const lab = createLab(savedSettings, save);
 lab.applyAudioSettings();
 save(savedSettings);
 
-export type PracticeSettings = Partial<Pick<Settings, 'tonic' | 'voicing' | 'pattern' | 'loop'>> & {
+export type PracticeSettings = Partial<Pick<Settings, 'tonic' | 'voicing' | 'meter' | 'tempo' | 'pattern' | 'loop'>> & {
   chords?: ChordInstance[];
 };
 

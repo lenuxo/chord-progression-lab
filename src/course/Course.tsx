@@ -5,12 +5,14 @@ import { useText } from '../i18n';
 import { createPracticeLab, LabContext } from '../lab';
 import { Quiz } from '../Practice';
 import type { AppRoute } from '../routes';
-import { lessons, localized } from './catalog';
-import type { Lesson, StepId } from './catalog';
+import { courseUnits, lessons, localized } from './catalog';
+import type { Lesson, StepId, UnitId } from './catalog';
 import { EditEnding, FindTonic, ListenEndings, RevealEndings } from './Endings';
 import { AnswerFeedback, ClipPlayer } from './Examine';
 import type { StepProps } from './Examine';
+import { BuildSeventh, FillPredominant, FindDominant, HearPreparation, HearSeventh, ResolveSeventh } from './Harmony';
 import { ChooseVersion, MakeA, MakeB, workClips } from './Make';
+import { CheckRest, CompareMeters, PlaceRest } from './Rhythm';
 import { FindTones, FirstSounds, SharedTones } from './Tones';
 import { BuildInKey, ChangeKey, ComparePresets } from './Transpose';
 import { ChangeBass, CompareBass, CompareVoices } from './Voicing';
@@ -34,13 +36,29 @@ const activities: Record<StepId, ComponentType<StepProps>> = {
   'make-a': MakeA,
   'make-b': MakeB,
   'choose-version': ChooseVersion,
+  'hear-preparation': HearPreparation,
+  'find-dominant': FindDominant,
+  'fill-predominant': FillPredominant,
+  'hear-seventh': HearSeventh,
+  'resolve-seventh': ResolveSeventh,
+  'build-seventh': BuildSeventh,
+  'compare-meters': CompareMeters,
+  'place-rest': PlaceRest,
+  'check-rest': CheckRest,
 };
+
+function unitProgress(unit: UnitId, progress: CourseStore['progress']) {
+  const items = lessons.filter((lesson) => lesson.unit === unit);
+  const count = items.filter((lesson) => lessonStatus(lesson, progress.lessons[lesson.id]) === 'complete').length;
+  return { items, count, started: items.some((lesson) => progress.lessons[lesson.id]) };
+}
 
 export function Course({ route, course, present }: { route: AppRoute; course: CourseStore; present: boolean }) {
   const lesson = lessons.find((item) => item.id === route.lesson);
+  const summary = (Object.keys(courseUnits) as UnitId[]).find((unit) => courseUnits[unit].summary === route.lesson);
   return <main className="learn-shell" id="main" tabIndex={-1}>
     {lesson ? <LessonPage key={lesson.id} lesson={lesson} route={route} course={course} present={present} /> :
-      route.lesson === 'complete' ? <CourseSummary route={route} course={course} /> :
+      summary ? <CourseSummary key={summary} unit={summary} route={route} course={course} /> :
         <CourseIndex route={route} course={course} missing={Boolean(route.lesson)} />}
   </main>;
 }
@@ -48,33 +66,47 @@ export function Course({ route, course, present }: { route: AppRoute; course: Co
 function CourseIndex({ route, course, missing }: { route: AppRoute; course: CourseStore; missing: boolean }) {
   const { tx } = useText();
   const resume = nextLesson(course.progress);
-  const completed = lessons.filter((lesson) => lessonStatus(lesson, course.progress.lessons[lesson.id]) === 'complete').length;
   return <>
     <div className="learn-intro">
       <div>
         <h1>{tx('Learn chord progressions', '从零开始学和弦进行')}</h1>
-        <p>{tx('Hear how chords fit together, change them yourself, and make two endings of your own. No sheet music or instrument needed.', '先听和弦怎么接，再动手改一改，最后做出两个自己的结尾。无需识谱或准备乐器。')}</p>
+        <p>{tx('Hear how chords fit together, build your own progression, and experiment with endings and meter. No sheet music or instrument needed.', '从听和弦怎么接开始，搭出自己的进行，再试着改变结尾和拍感。无需识谱或准备乐器。')}</p>
         {missing && <p role="status">{tx('That lesson link is unavailable. Choose a lesson below.', '找不到该课，请从下方选一课。')}</p>}
       </div>
       <div className="learn-start">
-        <p>{course.progress.recent ? tx(`${completed} of 5 lessons complete`, `已完成 ${completed} / 5 课`) : tx('5 lessons · 10–15 minutes each', '共 5 课 · 每课 10–15 分钟')}</p>
-        <a className="btn primary" href={route.page('learn', resume?.id ?? 'complete')}>
+        <p>{tx('10–15 minutes per lesson', '每课 10–15 分钟')}</p>
+        <a className="btn primary" href={route.page('learn', resume?.id ?? courseUnits.advanced.summary)}>
           {resume ? course.progress.recent ? tx('Continue learning', '继续学习') : tx('Start learning', '开始学和弦') : tx('View your course summary', '查看课程总结')}
         </a>
       </div>
     </div>
-    <ol className="learn-syllabus" aria-label={tx('Lessons', '课程目录')}>
-      {lessons.map((item, index) => {
-        const status = lessonStatus(item, course.progress.lessons[item.id]);
-        return <li key={item.id}>
-          <a href={route.page('learn', item.id)}>
-            <span className="learn-ordinal" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
-            <span className="learn-lesson-name"><strong>{localized(item.title, route.language)}</strong><span>{localized(item.goal, route.language)}</span></span>
-            <span className={`learn-status ${status}`}>{status === 'complete' ? tx('Complete', '已完成') : status === 'reviewed' ? tx('Viewed', '已浏览') : status === 'started' ? tx('In progress', '学习中') : tx('Start', '开始')}</span>
-          </a>
-        </li>;
-      })}
-    </ol>
+    {(Object.keys(courseUnits) as UnitId[]).map((unit) => {
+      const { items, count, started } = unitProgress(unit, course.progress);
+      const title = localized(courseUnits[unit].title, route.language);
+      const resumeUnit = started && nextLesson(course.progress, unit);
+      return <section className="learn-unit" key={unit} aria-labelledby={`learn-unit-${unit}`}>
+        <div className="learn-unit-head">
+          <h2 id={`learn-unit-${unit}`}>{title}</h2>
+          <p>{tx(`${count} of ${items.length} complete`, `已完成 ${count} / ${items.length} 课`)}</p>
+          {count === items.length ? <a href={route.page('learn', courseUnits[unit].summary)}>{tx('View summary', '查看总结')}</a> :
+            resumeUnit ? <a href={route.page('learn', resumeUnit.id)}>{tx('Continue unit', '继续本单元')}</a> :
+              <span className="learn-status">{tx('Not started', '未开始')}</span>}
+        </div>
+        <ol className="learn-syllabus" aria-label={title}>
+          {items.map((item) => {
+            const status = lessonStatus(item, course.progress.lessons[item.id]);
+            const index = lessons.findIndex((lesson) => lesson.id === item.id);
+            return <li key={item.id}>
+              <a href={route.page('learn', item.id)}>
+                <span className="learn-ordinal" aria-hidden="true">{String(index + 1).padStart(2, '0')}</span>
+                <span className="learn-lesson-name"><strong>{localized(item.title, route.language)}</strong><span>{localized(item.goal, route.language)}</span></span>
+                <span className={`learn-status ${status}`}>{status === 'complete' ? tx('Complete', '已完成') : status === 'reviewed' ? tx('Viewed', '已浏览') : status === 'started' ? tx('In progress', '学习中') : tx('Start', '开始')}</span>
+              </a>
+            </li>;
+          })}
+        </ol>
+      </section>;
+    })}
   </>;
 }
 
@@ -85,6 +117,8 @@ function LessonPage({ lesson, route, course, present }: { lesson: Lesson; route:
   const current = lesson.steps[index];
   const currentProgress = current ? progress.steps[current.id] ?? {} : {};
   const number = lessons.findIndex((item) => item.id === lesson.id) + 1;
+  const unit = courseUnits[lesson.unit];
+  const next = lessons[number]?.unit === lesson.unit ? lessons[number] : undefined;
   const [revision, reset] = useState(0);
   const [confirmReset, setConfirmReset] = useState(false);
   const stepHeading = useRef<HTMLHeadingElement>(null);
@@ -119,12 +153,13 @@ function LessonPage({ lesson, route, course, present }: { lesson: Lesson; route:
       if (replace || patch.passed === false && Object.hasOwn(patch, 'draft')) {
         if (id === 'make-a') delete steps['make-b'];
         if (id === 'make-a' || id === 'make-b') delete steps['choose-version'];
+        if (id === 'place-rest') delete steps['check-rest'];
       }
       return { ...old, steps };
     });
   }
   return <>
-    <div className="learn-breadcrumb"><a href={route.page('learn')}>{tx('All lessons', '全部课程')}</a><span aria-hidden="true">/</span><span>{tx(`Lesson ${number} of 5`, `第 ${number} / 5 课`)}</span></div>
+    <div className="learn-breadcrumb"><a href={route.page('learn')}>{tx('All lessons', '全部课程')}</a><span aria-hidden="true">/</span><span>{localized(unit.title, route.language)} · {tx(`Lesson ${number}`, `第 ${number} 课`)}</span></div>
     <div className="learn-lesson-head">
       <h1>{localized(lesson.title, route.language)}</h1>
       <p>{localized(lesson.goal, route.language)}</p>
@@ -172,8 +207,8 @@ function LessonPage({ lesson, route, course, present }: { lesson: Lesson; route:
           <p>{lessonStatus(lesson, progress) === 'complete' ? localized(lesson.goal, route.language) : tx('You can revisit any unchecked step to complete this lesson.', '可以回到还未完成的步骤，继续做完练习。')}</p>
           <div className="learn-actions">
             <button className="btn" type="button" onClick={() => go(Math.max(0, lesson.steps.findIndex(({ id }) => !progress.steps[id]?.passed)))}>{tx('Review the steps', '回看步骤')}</button>
-            <a className="btn primary" href={route.page('learn', lessons[number]?.id ?? 'complete')}>
-              {number < lessons.length ? tx('Next lesson', '下一课') : tx('Course summary', '课程总结')}
+            <a className="btn primary" href={route.page('learn', next?.id ?? unit.summary)}>
+              {next ? tx('Next lesson', '下一课') : lesson.unit === 'intro' ? tx('Beginner summary', '入门总结') : tx('Advanced summary', '进阶总结')}
             </a>
           </div>
           {lesson.id === 'transpose' && <ReviewQuiz />}
@@ -193,24 +228,32 @@ export function ReviewQuiz() {
   </details>;
 }
 
-function CourseSummary({ route, course }: { route: AppRoute; course: CourseStore }) {
+function CourseSummary({ unit, route, course }: { unit: UnitId; route: AppRoute; course: CourseStore }) {
   const { tx } = useText();
-  const count = lessons.filter((lesson) => lessonStatus(lesson, course.progress.lessons[lesson.id]) === 'complete').length;
+  const { items, count } = unitProgress(unit, course.progress);
+  const advanced = nextLesson(course.progress, 'advanced');
+  const advancedStarted = unitProgress('advanced', course.progress).started;
   const [playback, setPlayback] = useState<StepProgress>({});
   const work = course.progress.lessons.make?.steps;
   const clips = workClips(work?.['make-a'], work?.['make-b']);
   return <section className="learn-work learn-summary">
-    <h1>{tx('Your course summary', '你的课程总结')}</h1>
-    <p>{tx(`${count} of 5 lessons complete`, `已完成 ${count} / 5 课`)}</p>
-    <ul className="learn-results">{lessons.map((lesson) => <li key={lesson.id}>
+    <h1>{unit === 'intro' ? tx('Beginner summary', '入门总结') : tx('Advanced summary', '进阶总结')}</h1>
+    <p>{tx(`${count} of ${items.length} lessons complete`, `已完成 ${count} / ${items.length} 课`)}</p>
+    {count === items.length && <p className="learn-status complete">{unit === 'intro' ? tx('Beginner complete', '入门已完成') : tx('Advanced complete', '进阶已完成')}</p>}
+    <ul className="learn-results">{items.map((lesson) => <li key={lesson.id}>
       <a href={route.page('learn', lesson.id)}>{localized(lesson.title, route.language)}</a>
       <span>{lessonStatus(lesson, course.progress.lessons[lesson.id]) === 'complete' ? tx('Complete', '已完成') : tx('Open lesson', '打开课程')}</span>
     </li>)}</ul>
-    {clips.length > 0 && <>
+    {unit === 'intro' && clips.length > 0 && <>
       <h2>{tx('Your two endings', '你的两个结尾')}</h2>
       <ClipPlayer clips={clips} progress={playback} patch={(patch) => setPlayback((old) => ({ ...old, ...patch }))} showNumerals loopable />
     </>}
-    <ReviewQuiz />
-    <a className="btn" href={route.page('learn')}>{tx('All lessons', '全部课程')}</a>
+    {unit === 'intro' && <ReviewQuiz />}
+    <div className="learn-actions">
+      <a className="btn" href={route.page('learn')}>{tx('All lessons', '全部课程')}</a>
+      {unit === 'intro' && <a className="btn primary" href={route.page('learn', advanced?.id ?? courseUnits.advanced.summary)}>
+        {advanced ? advancedStarted ? tx('Continue advanced lessons', '继续进阶') : tx('Start advanced lessons', '开始进阶') : tx('Advanced summary', '进阶总结')}
+      </a>}
+    </div>
   </section>;
 }

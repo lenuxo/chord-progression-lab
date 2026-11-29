@@ -1,12 +1,16 @@
 import { useRef, useState } from 'react';
 import type { ChordInstance } from '../theory';
+import type { Pattern } from '../audio';
 import { lessons } from './catalog';
-import type { Lesson, LessonId, StepId } from './catalog';
+import type { Lesson, LessonId, StepId, UnitId } from './catalog';
 
 export interface Draft {
   tonic: number;
   chords: ChordInstance[];
   voicing?: 'smooth' | 'block';
+  meter?: string;
+  tempo?: number;
+  pattern?: Pattern;
 }
 
 export interface StepProgress {
@@ -34,6 +38,7 @@ export interface LessonProgress {
 
 export interface CourseProgress {
   recent?: LessonId;
+  recentByUnit?: Partial<Record<UnitId, LessonId>>;
   lessons: Partial<Record<LessonId, LessonProgress>>;
 }
 
@@ -62,10 +67,12 @@ export function lessonStatus(lesson: Lesson, progress?: LessonProgress) {
   return progress.reviewed ? 'reviewed' : 'started';
 }
 
-export function nextLesson(progress: CourseProgress) {
-  const recent = lessons.find((lesson) => lesson.id === progress.recent);
+export function nextLesson(progress: CourseProgress, unit?: UnitId) {
+  const available = unit ? lessons.filter((lesson) => lesson.unit === unit) : lessons;
+  const recentId = (unit && progress.recentByUnit?.[unit]) || progress.recent;
+  const recent = available.find((lesson) => lesson.id === recentId);
   if (recent && lessonStatus(recent, progress.lessons[recent.id]) === 'started') return recent;
-  return lessons.find((lesson) => lessonStatus(lesson, progress.lessons[lesson.id]) !== 'complete');
+  return available.find((lesson) => lessonStatus(lesson, progress.lessons[lesson.id]) !== 'complete');
 }
 
 export function useCourseProgress() {
@@ -74,7 +81,13 @@ export function useCourseProgress() {
 
   function updateLesson(id: LessonId, update: (lesson: LessonProgress) => LessonProgress) {
     const previous = current.current;
-    const next = { recent: id, lessons: { ...previous.lessons, [id]: update(previous.lessons[id] ?? emptyLesson) } };
+    const unit = lessons.find((lesson) => lesson.id === id)?.unit;
+    const next: CourseProgress = {
+      ...previous,
+      recent: id,
+      recentByUnit: unit ? { ...previous.recentByUnit, [unit]: id } : previous.recentByUnit,
+      lessons: { ...previous.lessons, [id]: update(previous.lessons[id] ?? emptyLesson) },
+    };
     current.current = next;
     setProgress(next);
     try {

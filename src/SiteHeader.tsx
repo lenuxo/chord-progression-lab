@@ -1,4 +1,4 @@
-import { BookOpen, SlidersHorizontal, Volume2 } from 'lucide-react';
+import { BookOpen, FlaskConical, Volume2 } from 'lucide-react';
 import { useText } from './i18n';
 import type { useChrome } from './chrome';
 import type { AppRoute } from './routes';
@@ -52,7 +52,7 @@ export function SiteHeader({ route, chrome }: { route: AppRoute; chrome: ReturnT
         </div>
         <nav className="site-nav" aria-label={tx('Primary navigation', '主导航')}>
           <a href={route.page('lab')} aria-current={!route.learning ? 'page' : undefined}>
-            <SlidersHorizontal size={16} aria-hidden="true" focusable="false" />
+            <FlaskConical size={16} aria-hidden="true" focusable="false" />
             <span>{tx('Chord Lab', '和弦实验')}</span>
           </a>
           <a href={route.page('learn')} aria-current={route.learning ? 'page' : undefined}>

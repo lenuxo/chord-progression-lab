@@ -3,13 +3,14 @@ import { useId, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Sound } from '../audio';
 import { Piano, PianoStatus } from '../Charts';
-import { toInsts } from '../data';
+import { meterById, meterCounts, toInsts } from '../data';
+import type { Meter } from '../data';
 import { useText } from '../i18n';
 import { createPracticeLab, focusedChord, LabContext, useLab, useLabActions, useSoundPlaying } from '../lab';
 import * as Theory from '../theory';
 import { PlaybackIcon, ScrollRegion } from '../ui';
 import type { Draft, StepProgress } from './progress';
-import type { LocalText } from './catalog';
+import type { LocalText, StepId } from './catalog';
 
 export const chords = (...ids: string[]) => toInsts(ids.map((id) => [id]));
 export const noteNames = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
@@ -22,7 +23,7 @@ export type PatchStep = (patch: Partial<StepProgress>) => void;
 export interface StepProps {
   progress: StepProgress;
   patch: PatchStep;
-  previous: (id: 'make-a' | 'make-b') => StepProgress | undefined;
+  previous: (id: StepId) => StepProgress | undefined;
   present: boolean;
 }
 
@@ -32,6 +33,9 @@ export function draftOf(lab: ReturnType<typeof createPracticeLab>): Draft {
     tonic: state.tonic,
     chords: state.prog.map(({ id, ext, inv, len, rest }) => ({ id, ext, inv, len, rest })),
     voicing: state.voicing,
+    meter: state.meter,
+    tempo: state.tempo,
+    pattern: state.pattern,
   };
 }
 
@@ -41,7 +45,7 @@ export function PracticeArea({ initial, saved, onEdit, children }: {
   onEdit?: (draft: Draft) => void;
   children: ReactNode;
 }) {
-  const [lab] = useState(() => createPracticeLab(saved ?? initial));
+  const [lab] = useState(() => createPracticeLab({ ...initial, ...saved }));
   useLayoutEffect(() => {
     lab.applyAudioSettings();
     return () => Sound.silence();
@@ -51,7 +55,8 @@ export function PracticeArea({ initial, saved, onEdit, children }: {
     let last = lab.get().state;
     return lab.subscribe(() => {
       const current = lab.get().state;
-      const changed = current.prog !== last.prog || current.tonic !== last.tonic || current.voicing !== last.voicing;
+      const changed = current.prog !== last.prog || current.tonic !== last.tonic || current.voicing !== last.voicing ||
+        current.meter !== last.meter || current.tempo !== last.tempo || current.pattern !== last.pattern;
       last = current;
       if (changed) onEdit(draftOf(lab));
     });
@@ -113,24 +118,39 @@ export interface Clip {
   id: string;
   label: LocalText;
   draft: Draft;
+  voicings?: Theory.Voicing[];
+  withBeatStrip?: boolean;
 }
 
-export function ClipPlayer({ clips, progress, patch, anonymous = false, loopable = false, showNumerals = false }: {
+export function RhythmBeatStrip({ meter, pulse, showMeter = true }: { meter: Meter; pulse: number; showMeter?: boolean }) {
+  const { tx } = useText();
+  const beat = meterCounts(meter)[pulse]?.beat;
+  return <div className="learn-beat-strip">
+    {showMeter && <strong>{meter.id}</strong>}
+    <ol className="learn-tokens" aria-label={tx('Beats in each bar', '每小节拍点')}>
+      {meter.beats.map((_, index) => <li key={index} className={beat === index ? 'current' : undefined}>{index + 1}</li>)}
+    </ol>
+  </div>;
+}
+
+export function ClipPlayer({ clips, progress, patch, anonymous = false, loopable = false, showNumerals = false, observation }: {
   clips: readonly Clip[];
   progress: StepProgress;
   patch: PatchStep;
   anonymous?: boolean;
   loopable?: boolean;
   showNumerals?: boolean;
+  observation?: LocalText;
 }) {
   const { tx } = useText();
   const [active, setActive] = useState<{ id: string; index: number } | null>(null);
+  const [pulse, setPulse] = useState(-1);
   const [loop, setLoop] = useState(false);
   const busy = useSoundPlaying();
   const read = !anonymous || progress.visual;
   useLayoutEffect(() => {
     const unsubscribe = Sound.onChange((playing) => {
-      if (!playing) setActive(null);
+      if (!playing) { setActive(null); setPulse(-1); }
     });
     return () => {
       unsubscribe();
@@ -157,7 +177,11 @@ export function ClipPlayer({ clips, progress, patch, anonymous = false, loopable
     }
     function playOnce() {
       setActive({ id: clip.id, index: 0 });
-      Sound.sequence(data.voicings, durations, (index) => setActive({ id: clip.id, index }), pass);
+      const onChord = (index: number) => setActive({ id: clip.id, index });
+      if (clip.withBeatStrip) {
+        Sound.start({ getSong: () => data.song, tempo: state.tempo, meter: data.meter, pattern: state.pattern,
+          loop: false, onChord, onPulse: setPulse, onEnd: pass });
+      } else Sound.sequence(clip.voicings ?? data.voicings, durations, onChord, pass);
     }
     playOnce();
   }
@@ -179,6 +203,8 @@ export function ClipPlayer({ clips, progress, patch, anonymous = false, loopable
               </li>;
             })}
           </ol>
+          {clip.withBeatStrip && (read || playingThis) && <RhythmBeatStrip meter={meterById(clip.draft.meter ?? '4/4')}
+            pulse={playingThis ? pulse : -1} showMeter={read} />}
         </div>;
       })}
     </div>
@@ -189,7 +215,7 @@ export function ClipPlayer({ clips, progress, patch, anonymous = false, loopable
     <ObservationButton expanded={Boolean(progress.visual)} onClick={() => patch({ visual: !progress.visual })}>
       {progress.visual ? tx('Hide the observation guide', '收起观察指引') : anonymous ? tx('View both chord orders', '查看两段和弦顺序') : tx('Use the observation guide', '使用观察指引')}
     </ObservationButton>
-    {progress.visual && <p className="learn-caption">{tx('Follow the chords from left to right. Compare the final chord of each row.', '从左到右看和弦顺序，比较两行最后一个和弦。')}</p>}
+    {progress.visual && <p className="learn-caption">{observation ? tx(...observation) : tx('Follow the chords from left to right. Compare the final chord of each row.', '从左到右看和弦顺序，比较两行最后一个和弦。')}</p>}
   </div>;
 }
 

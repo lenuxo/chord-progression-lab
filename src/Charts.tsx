@@ -13,13 +13,13 @@ const PC_NAMES = ['C', 'C♯/D♭', 'D', 'D♯/E♭', 'E', 'F', 'F♯/G♭', 'G'
 const PIANO_MIDIS = Array.from({ length: 88 - 36 + 1 }, (_, i) => 36 + i);
 const WHITE_WIDTH = 100 / PIANO_MIDIS.filter((m) => !BLACK.includes(m % 12)).length;
 
-export function Piano() {
+export function Piano({ example }: { example?: { chord: ResolvedChord; voicing: Theory.Voicing } } = {}) {
   const snapshot = useLab();
   const { state, data } = snapshot;
   const { tr } = useText();
   const i = focusedChord(snapshot);
-  const voicing = state.playing && state.currentRest ? undefined : data.voicings[i];
-  const chord = data.chords[i];
+  const voicing = example?.voicing ?? (state.playing && state.currentRest ? undefined : data.voicings[i]);
+  const chord = example?.chord ?? data.chords[i];
   let white = 0;
   return PIANO_MIDIS.map((midi) => {
     const black = BLACK.includes(midi % 12),
