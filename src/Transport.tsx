@@ -4,6 +4,7 @@ import { METERS } from './data';
 import { useText } from './i18n';
 import { focusedChord, lab, useLab, useSoundPlaying } from './lab';
 import * as Theory from './theory';
+import { PlaybackIcon } from './ui';
 
 export function Transport() {
   const { state, data } = useLab();
@@ -37,15 +38,10 @@ export function Transport() {
           <button
             type="button"
             id="play"
-            className={`btn primary btn-play${busy ? ' on' : ''}`}
+            className="btn primary btn-play"
             onClick={busy ? lab.stop : lab.play}
           >
-            <svg className="i-play" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
-              <path d="M2 1l11 6-11 6z" />
-            </svg>
-            <svg className="i-stop" viewBox="0 0 14 14" aria-hidden="true" focusable="false">
-              <rect x="2" y="2" width="10" height="10" rx="1.5" />
-            </svg>
+            <PlaybackIcon playing={busy} />
             <span>{tr(busy ? 'Stop' : 'Play')}</span>
           </button>
           <label className="check">

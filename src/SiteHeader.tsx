@@ -1,3 +1,4 @@
+import { BookOpen, SlidersHorizontal, Volume2 } from 'lucide-react';
 import { useText } from './i18n';
 import type { useChrome } from './chrome';
 import type { AppRoute } from './routes';
@@ -29,6 +30,10 @@ export function SiteHeader({ route, chrome }: { route: AppRoute; chrome: ReturnT
                     '在不同的调和拍号中编排和弦进行，用钢琴试听，观察各个和弦的功能、声部如何移动，以及根音在五度圈上的走向。',
                   )}
                 </p>
+                <p className="hint sound-note">
+                  <Volume2 size={14} aria-hidden="true" focusable="false" />
+                  <span>{tx('Turn on your device’s sound to hear the examples.', '试听前，请打开设备声音。')}</span>
+                </p>
               </>
             )}
             <p className="present-hint">{tx('Alt + Shift + P toggles · Esc exits', 'Alt + Shift + P 切换 · Esc 退出')}</p>
@@ -46,8 +51,14 @@ export function SiteHeader({ route, chrome }: { route: AppRoute; chrome: ReturnT
           </div>
         </div>
         <nav className="site-nav" aria-label={tx('Primary navigation', '主导航')}>
-          <a href={route.page('lab')} aria-current={!route.learning ? 'page' : undefined}>{tx('Workbench', '工作台')}</a>
-          <a href={route.page('learn')} aria-current={route.learning ? 'page' : undefined}>{tx('Learn', '课程')}</a>
+          <a href={route.page('lab')} aria-current={!route.learning ? 'page' : undefined}>
+            <SlidersHorizontal size={16} aria-hidden="true" focusable="false" />
+            <span>{tx('Chord Lab', '和弦实验')}</span>
+          </a>
+          <a href={route.page('learn')} aria-current={route.learning ? 'page' : undefined}>
+            <BookOpen size={16} aria-hidden="true" focusable="false" />
+            <span>{tx('Learn', '课程')}</span>
+          </a>
         </nav>
       </header>
       <p id="present-status" className="visually-hidden" role="status">

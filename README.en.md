@@ -8,14 +8,14 @@ A reworked fork of Progression Lab, rebuilt with React and TypeScript. Originall
 
 ## What changed in this fork
 
-- Rebuilt the application with React, TypeScript, and Vite. The Workbench and Learn views use client-side hash routing.
+- Rebuilt the application with React, TypeScript, and Vite. The Chord Lab and Learn views use client-side hash routing.
 - Added a five-lesson interactive course for beginners, with A/B listening, guided editing, feedback, and locally saved progress. The [course PRD](docs/interactive-harmony-course-prd.md) describes the lessons and their goals.
 - Added a Simplified Chinese interface and a language switch that keeps the current progression or lesson open.
-- Adapted the workbench and lessons for phones and tablets, with touch-friendly controls and diagrams that can be swiped when wider than the screen.
+- Adapted the Chord Lab and lessons for phones and tablets, with touch-friendly controls and diagrams that can be swiped when wider than the screen.
 
 ## Features
 
-- **Guided course:** use **Learn** in the site navigation for five beginner lessons, from identifying a chord's notes to making two endings of your own. Course drafts and progress are saved separately from the workbench. `#/learn` opens the directory and `#/learn/endings` opens the lesson on endings directly.
+- **Guided course:** use **Learn** in the site navigation for five beginner lessons, from identifying a chord's notes to making two endings of your own. Course drafts and progress are saved separately from the Chord Lab. `#/learn` opens the directory and `#/learn/endings` opens the lesson on endings directly.
 - **Progression builder:** add chords from the key or borrowed/chromatic chords (♭VII, minor iv, secondary dominants, Neapolitan, Picardy third), then reorder, replace, and edit each one.
 - **Chord lengths and rests:** the time lane wraps onto rows of whole bars, like lines of music. Drag a chord's right edge to change how long it plays (the chords after it move), or its left edge to move only its start, which leaves a rest of silence before it. Drop a chord onto a rest, or select the rest and pick a chord, to fill it. Everything snaps to beats (1 beat to 4 bars); the Length and Starts sliders in the Chord panel do the same from the keyboard. Lengths are kept as a share of a bar, so changing the meter keeps one-bar chords one bar long.
 - **Meters and patterns:** 2/4, 3/4, 4/4, 5/4 (3 + 2), 6/8, 7/8 (2 + 2 + 3), 9/8 and 12/8, each with sustained, pulse, arpeggio or bass + chords accompaniment. A beat strip shows the count ("1 la li 2 la li…") and lights each pulse as it plays. Compound meters count their tempo in dotted quarter notes.
@@ -39,7 +39,7 @@ npm ci
 npm run dev
 ```
 
-The app opens in English by default. For Simplified Chinese, use `#/?lang=zh` on the workbench or add `?lang=zh` after the lesson's hash path, as in `#/learn/endings?lang=zh`. The language switch keeps the current page, progression and lesson step open. Sound is generated with the Web Audio API, and progressions and settings are saved in the browser.
+The app opens in English by default. For Simplified Chinese, use `#/?lang=zh` on the Chord Lab or add `?lang=zh` after the lesson's hash path, as in `#/learn/endings?lang=zh`. The language switch keeps the current page, progression and lesson step open. Sound is generated with the Web Audio API, and progressions and settings are saved in the browser.
 
 ```sh
 npm run typecheck
@@ -55,7 +55,7 @@ The GitHub Pages workflow builds and publishes `dist/` on pushes to `main`. For 
 | --- | --- |
 | `index.html` | Shared HTML entry point |
 | `src/routes.ts` | Client-side hash routing and language selection |
-| `src/Page.tsx`, `src/SiteHeader.tsx` | Workbench layout and shared navigation |
+| `src/Page.tsx`, `src/SiteHeader.tsx` | Chord Lab layout and shared navigation |
 | `src/course/` | Guided lessons, feedback and locally saved course progress |
 | `src/lab.ts` | Progression state, timing, persistence and playback coordination |
 | `src/theory.ts`, `src/data.ts` | Harmony, chord voicings, presets, cadences and meters |

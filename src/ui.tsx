@@ -1,8 +1,14 @@
+import { Play, Square } from 'lucide-react';
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, DragEvent, ReactNode, RefObject } from 'react';
 import { useText } from './i18n';
 import type { DragItem } from './lab';
 import type { Numeral } from './theory';
+
+export function PlaybackIcon({ playing }: { playing: boolean }) {
+  const Icon = playing ? Square : Play;
+  return <Icon size="1em" fill="currentColor" aria-hidden="true" focusable="false" />;
+}
 
 export function Roman({ num }: { num: Numeral }) {
   return (

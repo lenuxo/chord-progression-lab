@@ -1,3 +1,4 @@
+import { Check as CheckIcon, ChevronDown, X } from 'lucide-react';
 import { useId, useLayoutEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Sound } from '../audio';
@@ -6,7 +7,7 @@ import { toInsts } from '../data';
 import { useText } from '../i18n';
 import { createPracticeLab, focusedChord, LabContext, useLab, useLabActions, useSoundPlaying } from '../lab';
 import * as Theory from '../theory';
-import { ScrollRegion } from '../ui';
+import { PlaybackIcon, ScrollRegion } from '../ui';
 import type { Draft, StepProgress } from './progress';
 import type { LocalText } from './catalog';
 
@@ -93,9 +94,7 @@ export function ListenButton({ playing = false, disabled, onClick, children }: {
   children: ReactNode;
 }) {
   return <button type="button" className="btn learn-listen" data-playing={playing || undefined} disabled={disabled} onClick={onClick}>
-    <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false">
-      {playing ? <rect x="2" y="2" width="10" height="10" rx="1.5" /> : <path d="M2 1l11 6-11 6z" />}
-    </svg>
+    <PlaybackIcon playing={playing} />
     <span>{children}</span>
   </button>;
 }
@@ -106,7 +105,7 @@ export function ObservationButton({ expanded, onClick, children }: {
   children: ReactNode;
 }) {
   return <button type="button" className="btn ghost learn-observe" aria-expanded={expanded} onClick={onClick}>
-    <span aria-hidden="true" />{children}
+    <ChevronDown size={16} aria-hidden="true" focusable="false" />{children}
   </button>;
 }
 
@@ -219,12 +218,11 @@ export function AnswerFeedback({ outcome, detail, id }: {
   id?: string;
 }) {
   const { tx } = useText();
+  const Icon = outcome === 'correct' ? CheckIcon : X;
   return <div id={id} role="status" aria-atomic="true" className={outcome ? `learn-answer-feedback ${outcome}` : 'visually-hidden'}>
     {outcome && <>
       <span className="learn-answer-icon" aria-hidden="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" focusable="false">
-          <path d={outcome === 'correct' ? 'm5 12 4 4L19 6' : 'm6 6 12 12M18 6 6 18'} />
-        </svg>
+        <Icon strokeWidth={2.5} focusable="false" />
       </span>
       <div>
         <strong>{outcome === 'correct' ? tx('Correct', '回答正确') : tx('Not quite right', '答案还不正确')}</strong>

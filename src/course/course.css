@@ -85,11 +85,11 @@
   border-color: color-mix(in srgb, var(--accent) 64%, var(--border-strong));
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
-.learn-listen svg { width: .88em; height: .88em; flex: none; fill: var(--accent); }
+.learn-listen svg { flex: none; color: var(--accent); }
 .learn-listen[data-playing] { background: var(--accent); color: var(--accent-ink); }
-.learn-listen[data-playing] svg { fill: currentColor; }
-.learn-observe > span { width: .47rem; height: .47rem; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); margin: 0 .15rem .2rem 0; flex: none; }
-.learn-observe[aria-expanded='true'] > span { transform: rotate(225deg); margin-bottom: -.2rem; }
+.learn-listen[data-playing] svg { color: inherit; }
+.learn-observe > svg { flex: none; }
+.learn-observe[aria-expanded='true'] > svg { transform: rotate(180deg); }
 .learn-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));

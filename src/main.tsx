@@ -39,8 +39,8 @@ function App() {
       ?.setAttribute(
         'content',
         chinese
-          ? '和弦进行实验室的 Fork 版。用 React 和 TypeScript 重构的和弦工作台，配有五节零基础互动课程。'
-          : 'A fork of Progression Lab with a rebuilt React and TypeScript chord workbench and five interactive lessons for beginners.',
+          ? '和弦进行实验室的 Fork 版。用 React 和 TypeScript 重构的和弦实验工具，配有五节零基础互动课程。'
+          : 'A fork of Progression Lab with a rebuilt React and TypeScript chord lab and five interactive lessons for beginners.',
       );
   }, [route.language, route.learning]);
   return (
