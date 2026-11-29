@@ -149,7 +149,7 @@ export function Transport() {
             {tr(data.meter.desc)}
           </p>
         </div>
-        <div className="control">
+        <div className="control transport-compact">
           <div className="control-head">
             <label htmlFor="tempo">{tx('Tempo', '速度')}</label>
             <output id="tempoOut" htmlFor="tempo">
@@ -174,7 +174,7 @@ export function Transport() {
             {tx('.', '。')}
           </p>
         </div>
-        <div className="control">
+        <div className="control transport-compact">
           <div className="control-head">
             <label htmlFor="volume">{tx('Volume', '音量')}</label>
             <output id="volumeOut" htmlFor="volume">
@@ -240,7 +240,7 @@ export function Transport() {
             )}
           </p>
         </div>
-        <div className="control">
+        <div className="control transport-compact">
           <div className="control-head">
             <span className="control-label" id="voicing-label">
               {tx('Voicing', '和弦配置')}

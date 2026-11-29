@@ -127,8 +127,11 @@
   .learn-intro { padding-top: .55rem; gap: .8rem; }
   .learn-syllabus a { grid-template-columns: 1.4rem minmax(0, 1fr) auto; gap: .45rem; padding-inline: .2rem; }
   .learn-work { padding: .85rem; }
+  .learn-step-link { min-height: 44px; }
+  .learn-clip { grid-template-columns: minmax(0, max-content) minmax(0, 1fr); }
+  .learn-clip .btn { text-align: start; }
 }
-@media (max-width: 390px) {
-  .learn-steps { grid-template-columns: 1fr; }
+@media (max-width: 420px) {
   .learn-clip { grid-template-columns: 1fr; }
+  .learn-key-compare { grid-template-columns: minmax(0, 1fr); }
 }

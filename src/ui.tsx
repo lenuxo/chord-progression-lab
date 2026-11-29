@@ -68,22 +68,25 @@ export function ScrollRegion({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const [overflow, setOverflow] = useState(false);
-  const { tr } = useText();
+  const { tr, tx } = useText();
   const measureOverflow = useCallback((element: HTMLDivElement) => {
     setOverflow(element.scrollWidth > element.clientWidth + 1);
   }, []);
   useMeasure(ref, measureOverflow, revision, true);
   return (
-    <div
-      className={`visual-scroll ${className}`}
-      ref={ref}
-      data-scroll-label={label}
-      role={overflow ? 'region' : undefined}
-      tabIndex={overflow ? 0 : undefined}
-      aria-label={overflow ? tr('{label}, scrolls sideways', { label: tr(label) }) : undefined}
-    >
-      {children}
-    </div>
+    <>
+      <div
+        className={`visual-scroll ${className}`}
+        ref={ref}
+        data-scroll-label={label}
+        role={overflow ? 'region' : undefined}
+        tabIndex={overflow ? 0 : undefined}
+        aria-label={overflow ? tr('{label}, scrolls sideways', { label: tr(label) }) : undefined}
+      >
+        {children}
+      </div>
+      {overflow && <p className="scroll-region-hint" aria-hidden="true">{tx('Swipe sideways to see more', '左右滑动查看更多')}</p>}
+    </>
   );
 }
 

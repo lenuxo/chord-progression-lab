@@ -15,6 +15,12 @@ import { ModelNotes } from './ModelNotes';
 import { Transport } from './Transport';
 import { ScrollRegion } from './ui';
 
+function focusPanel(id: string) {
+  const heading = document.getElementById(id);
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ block: 'start' });
+}
+
 export function Page({ present }: { present: boolean }) {
   const { state, data } = useLab();
   const { tx, tr } = useText();
@@ -67,7 +73,7 @@ export function Page({ present }: { present: boolean }) {
       <Transport />
       <section className="card controls builder" aria-labelledby="h-prog">
         <div className="panel-head">
-          <h2 id="h-prog">{tx('Your Progression', '你的和弦进行')}</h2>
+          <h2 id="h-prog" tabIndex={-1}>{tx('Your Progression', '你的和弦进行')}</h2>
           <p className="card-sub" id="count">
             {countText}
           </p>
@@ -101,6 +107,13 @@ export function Page({ present }: { present: boolean }) {
             '每个和弦和休止都可选中，并在「和弦」面板编辑。拖动和弦右边缘可以改变时值，后续和弦也会移动。拖动左边缘只改变起拍，起拍推迟时会留下休止。「时值」和「起拍」滑块也能进行这两项操作。要填补休止，请先选中休止再从和弦列表点选，或直接拖入一个和弦。',
           )}
         </p>
+        {(state.selected !== null || state.selectedRest !== null) && (
+          <div className="workbench-mobile-action">
+            <button type="button" className="btn" onClick={() => focusPanel('h-chord')}>
+              {state.selectedRest !== null ? tx('Edit selected rest', '编辑选中的休止') : tx('Edit selected chord', '编辑选中的和弦')}
+            </button>
+          </div>
+        )}
         <div className="tension">
           <div className="tension-head">
             <span className="control-label">{tx('Tension curve', '张力曲线')}</span>
@@ -158,7 +171,14 @@ export function Page({ present }: { present: boolean }) {
       </section>
       <div className="grid-2">
         <section className="card controls" aria-labelledby="h-chord">
-          <h2 id="h-chord">{tx('Chord', '和弦')}</h2>
+          <div className="panel-head">
+            <h2 id="h-chord" tabIndex={-1}>{tx('Chord', '和弦')}</h2>
+            <div className="workbench-mobile-action">
+              <button type="button" className="btn ghost" onClick={() => focusPanel('h-prog')}>
+                {tx('Back to progression', '返回和弦进行')}
+              </button>
+            </div>
+          </div>
           <div className="inspector" id="inspector">
             <Inspector />
           </div>

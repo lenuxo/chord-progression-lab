@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { DragEvent, KeyboardEvent, PointerEvent } from 'react';
-import { beatPulse } from './data';
+import type { CSSProperties, DragEvent, KeyboardEvent, PointerEvent } from 'react';
+import { barPulses, beatPulse } from './data';
 import { useText } from './i18n';
 import { MAX_BARS, MAX_CHORDS, shownTiming, startBounds, useLab, useLabActions } from './lab';
 import type { Timing } from './lab';
@@ -41,13 +41,15 @@ export function Timeline({
     { meter, spans } = data;
   const timing = preview ?? shownTiming(spans),
     n = meter.beats.length;
-  const px = rem * 2.75;
+  const compact = width > 0 && width < 432;
+  const box = compact ? 6.25 : ROW_REM.box;
+  const px = width ? Math.min(rem * 2.75, width * meter.perBeat / barPulses(meter)) : rem * 2.75;
   const beatX = (b: number) => (beatPulse(meter, b) * px) / meter.perBeat;
   const barWidth = beatX(n),
     barsPerRow = Math.max(1, Math.floor((width + 0.5) / barWidth));
   const rowBeats = barsPerRow * n,
     rowWidth = barsPerRow * barWidth;
-  const pitch = (ROW_REM.ruler + ROW_REM.box + ROW_REM.gap) * rem;
+  const pitch = (ROW_REM.ruler + box + ROW_REM.gap) * rem;
   const top = (row: number) => row * pitch + ROW_REM.ruler * rem;
   const xOf = (beat: number, row: number) => beatX(beat) - row * rowWidth;
   const pieces = (from: number, to: number) => {
@@ -338,7 +340,12 @@ export function Timeline({
     bars = Math.ceil(beat / n);
   return (
     <>
-      <div className="lane" id="lane" ref={ref} style={{ height: rows * pitch - ROW_REM.gap * rem }}>
+      <div
+        className={`lane${compact ? ' compact' : ''}`}
+        id="lane"
+        ref={ref}
+        style={{ '--slot-height': `${box}rem`, height: rows * pitch - ROW_REM.gap * rem } as CSSProperties}
+      >
         <div className="ruler" id="ruler" aria-hidden="true">
           {Array.from({ length: rows }, (_, row) => {
             const first = row * barsPerRow,

@@ -302,7 +302,7 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
   font-family: var(--font-mono); font-size: 0.75rem; line-height: 1.2; color: var(--text-secondary); white-space: nowrap; }
 .beat-mark { position: absolute; height: 0.45rem; border-left: 1px solid var(--text-muted); }
 .timeline { list-style: none; margin: 0; padding: 0; }
-.slot { position: absolute; height: 8.5rem; border-radius: 10px; background: color-mix(in srgb, var(--fn) 9%, var(--surface));
+.slot { position: absolute; height: var(--slot-height); border-radius: 10px; background: color-mix(in srgb, var(--fn) 9%, var(--surface));
   border: 1px solid var(--border); }
 /* A chord or rest that runs past a row's end: square, dashed edges where it continues. */
 .slot.split-end { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: 2px dashed var(--border-strong); }
@@ -365,6 +365,13 @@ select { font: inherit; padding: 5px 8px; border-radius: 8px; border: 1px solid 
 .slot.rest.tiny .rest-main { padding: 10px 4px; }
 .slot.rest.tiny .rest-name { font-size: 0.85rem; }
 .slot.add span { font-size: 1.6rem; line-height: 1; }
+.lane.compact .slot-main { gap: 2px; padding-block: .45rem; }
+.lane.compact .slot-rn { font-size: 1.45rem; min-height: 1.5rem; }
+.lane.compact .slot.tiny .slot-rn { font-size: 1rem; }
+.lane.compact .slot-tag { line-height: 1.2; }
+.lane.compact .rest-main { padding-block: .5rem; }
+.lane.compact .rest-hint { display: none; }
+.workbench-mobile-action, .scroll-region-hint { display: none; }
 
 /* ---------- Tension curve ---------- */
 .tension { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; }
