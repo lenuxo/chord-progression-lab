@@ -22,7 +22,7 @@ export function ListenEndings({ progress, patch }: StepProps) {
       ['a', ['A', 'A']], ['b', ['B', 'B']], ['unsure', ['I can’t tell yet', '暂时听不出来']],
     ]} selected={[progress.choice ?? '']} choose={(choice) => patch({ choice, passed: false })} />}
     <ContinueExercise ready={Boolean(ready && progress.choice)} progress={progress} patch={patch}>
-      {progress.passed && <p className="learn-feedback success" role="status">{tx('Keep that impression in mind as you listen to the shorter examples.', '记住刚才的听感，下一步用更短的例子对比。')}</p>}
+      {progress.passed && <p className="learn-explanation" role="status">{tx('Keep that impression in mind as you listen to the shorter examples.', '记住刚才的听感，下一步用更短的例子对比。')}</p>}
     </ContinueExercise>
   </>;
 }

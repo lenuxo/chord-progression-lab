@@ -8,7 +8,7 @@ import type { AppRoute } from '../routes';
 import { lessons, localized } from './catalog';
 import type { Lesson, StepId } from './catalog';
 import { EditEnding, FindTonic, ListenEndings, RevealEndings } from './Endings';
-import { ClipPlayer } from './Examine';
+import { AnswerFeedback, ClipPlayer } from './Examine';
 import type { StepProps } from './Examine';
 import { ChooseVersion, MakeA, MakeB, workClips } from './Make';
 import { FindTones, FirstSounds, SharedTones } from './Tones';
@@ -187,7 +187,9 @@ export function ReviewQuiz() {
   const { tx } = useText();
   const [practice] = useState(createPracticeLab);
   return <details className="learn-review" onToggle={(event) => { if (!event.currentTarget.open) Sound.silence(); }}><summary>{tx('Review with ear training', '打开听力训练复习')}</summary>
-    <LabContext.Provider value={practice}><Quiz allowLoad={false} /></LabContext.Provider>
+    <LabContext.Provider value={practice}>
+      <Quiz allowLoad={false} renderFeedback={(outcome, detail) => <AnswerFeedback outcome={outcome} detail={detail} />} />
+    </LabContext.Provider>
   </details>;
 }
 

@@ -1,7 +1,7 @@
 import { Sound } from '../audio';
 import { useText } from '../i18n';
 import { useLabActions } from '../lab';
-import { Check, Choices, Keyboard, PracticeArea, chords, noteNames } from './Examine';
+import { Check, Choices, Keyboard, ListenButton, ObservationButton, PracticeArea, chords, noteNames } from './Examine';
 import type { StepProps } from './Examine';
 
 const noteOptions = noteNames.map((note) => [note, [note, note]] as const);
@@ -24,19 +24,19 @@ function FirstSoundsActivity({ progress, patch }: StepProps) {
   return <>
     <p>{tx('Play a single C, then play the C chord. Listen for the difference between one note and several notes sounding together.', '先听一个 C，再听 C 和弦。注意一个音和几个音一起响时的区别。')}</p>
     <div className="learn-actions">
-      <button type="button" className="btn" onClick={() => {
+      <ListenButton onClick={() => {
         Sound.silence();
         Sound.playNote(60);
         patch({ listened: addHeard(progress, 'note') });
-      }}>{tx('Play the note C', '播放单音 C')}</button>
-      <button type="button" className="btn" onClick={() => {
+      }}>{tx('Play the note C', '播放单音 C')}</ListenButton>
+      <ListenButton onClick={() => {
         Sound.silence();
         lab.playColumn(0);
         patch({ listened: addHeard(progress, 'chord') });
-      }}>{tx('Play the C chord', '播放 C 和弦')}</button>
-      <button type="button" className="btn ghost" aria-pressed={progress.visual ?? false} onClick={() => patch({ visual: !progress.visual })}>
+      }}>{tx('Play the C chord', '播放 C 和弦')}</ListenButton>
+      <ObservationButton expanded={Boolean(progress.visual)} onClick={() => patch({ visual: !progress.visual })}>
         {tx('Compare the notes visually', '观察两种音的区别')}
-      </button>
+      </ObservationButton>
     </div>
     {ready && <>
       <div className="learn-explanation">
@@ -45,7 +45,7 @@ function FirstSoundsActivity({ progress, patch }: StepProps) {
       </div>
       <Keyboard />
       <p>{tx('Pick the three different note names in the chord.', '选出这个和弦的三个不同音名。')}</p>
-      <Choices label={['Note names in the chord', '和弦里的音名']} items={noteOptions} selected={selected} choose={(note) => patch({
+      <Choices label={['Note names in the chord', '和弦里的音名']} items={noteOptions} multiple selected={selected} choose={(note) => patch({
         selected: selected.includes(note) ? selected.filter((item) => item !== note) : [...selected, note], passed: false, wrong: false,
       })} />
       <Check progress={progress} patch={patch} correct={selected.length === 3 && ['C', 'E', 'G'].every((note) => selected.includes(note))}
@@ -70,24 +70,24 @@ function SharedActivity({ progress, patch }: StepProps) {
       ['yes', ['Some notes stay', '有音会留下']], ['no', ['All notes change', '每个音都换了']], ['unsure', ['I’m not sure yet', '暂时不确定']],
     ]} selected={[progress.choice ?? '']} choose={(choice) => patch({ choice })} />
     {progress.choice && <div className="learn-actions">
-      {['C', 'Am'].map((name, index) => <button className="btn" type="button" key={name} onClick={() => {
+      {['C', 'Am'].map((name, index) => <ListenButton key={name} onClick={() => {
         Sound.silence();
         lab.playColumn(index);
         patch({ listened: addHeard(progress, name) });
-      }}>{tx(`Play ${name}`, `播放 ${name}`)}</button>)}
-      <button type="button" className="btn ghost" aria-pressed={progress.visual ?? false} onClick={() => patch({ visual: !progress.visual })}>{tx('Show the notes side by side', '并排查看音名')}</button>
+      }}>{tx(`Play ${name}`, `播放 ${name}`)}</ListenButton>)}
+      <ObservationButton expanded={Boolean(progress.visual)} onClick={() => patch({ visual: !progress.visual })}>{tx('Show the notes side by side', '并排查看音名')}</ObservationButton>
     </div>}
     {ready && <>
       <p className="learn-explanation">C · C E G <span aria-hidden="true">　</span> Am · A C E</p>
       <p>{tx('Choose all the note names that appear in both chords.', '选出在两个和弦里都出现的音名。')}</p>
-      <Choices label={['Shared note names', '共同的音名']} items={noteOptions} selected={selected} choose={(note) => patch({
+      <Choices label={['Shared note names', '共同的音名']} items={noteOptions} multiple selected={selected} choose={(note) => patch({
         selected: selected.includes(note) ? selected.filter((item) => item !== note) : [...selected, note], passed: false, wrong: false,
       })} />
       <Check progress={progress} patch={patch} correct={selected.length === 2 && selected.includes('C') && selected.includes('E')}
         disabled={!selected.length} feedback={['Read the two groups one note name at a time. A shared name appears in both.', '逐个对照两组音名。共同的音会在左右两组都出现。']}
         success={['Both chords contain C and E. G in the first chord is replaced by A in the second.', '两个和弦都有 C 和 E。第一个和弦里的 G，在第二个里换成了 A。']}
         model={['C appears in both groups. E does too. G appears on the left and A appears on the right.', 'C 在两边都出现，E 也一样。G 只在左边，A 只在右边。']} />
-      {progress.passed && <div className="learn-actions">{([['G', 67], ['A', 69]] as const).map(([name, midi]) => <button className="btn" key={name} type="button" onClick={() => { Sound.silence(); Sound.playNote(midi); }}>{tx(`Play the note ${name}`, `播放单音 ${name}`)}</button>)}</div>}
+      {progress.passed && <div className="learn-actions">{([['G', 67], ['A', 69]] as const).map(([name, midi]) => <ListenButton key={name} onClick={() => { Sound.silence(); Sound.playNote(midi); }}>{tx(`Play the note ${name}`, `播放单音 ${name}`)}</ListenButton>)}</div>}
     </>}
   </>;
 }
@@ -107,9 +107,9 @@ function ToneQuestion({ progress, patch }: StepProps) {
   const success = `${target.name} · ${expected.join(' · ')}`;
   return <>
     <p>{tx('Choose the three different note names in this chord. Octaves can share a name.', '选出这个和弦的三个不同音名。同名音可以出现在不同八度。')}</p>
-    <button type="button" className="btn" onClick={() => { Sound.silence(); lab.playColumn(0); }}>{tx(`Play ${target.name}`, `播放 ${target.name}`)}</button>
+    <ListenButton onClick={() => { Sound.silence(); lab.playColumn(0); }}>{tx(`Play ${target.name}`, `播放 ${target.name}`)}</ListenButton>
     <Keyboard />
-    <Choices label={['Pick three note names', '选择三个音名']} items={noteOptions} selected={selected} choose={(note) => patch({
+    <Choices label={['Pick three note names', '选择三个音名']} items={noteOptions} multiple selected={selected} choose={(note) => patch({
       selected: selected.includes(note) ? selected.filter((item) => item !== note) : [...selected, note], passed: false, wrong: false,
     })} />
     <Check progress={progress} patch={patch} correct={!extra && selected.length === expected.length} disabled={!selected.length}

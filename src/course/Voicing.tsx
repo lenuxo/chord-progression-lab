@@ -3,7 +3,7 @@ import { VoiceGraph } from '../Charts';
 import { useText } from '../i18n';
 import { useLab, useLabActions } from '../lab';
 import { ScrollRegion } from '../ui';
-import { Check, Choices, ClipPlayer, ContinueExercise, Keyboard, PlayPractice, PracticeArea, chords } from './Examine';
+import { Check, Choices, ClipPlayer, ContinueExercise, Keyboard, ListenButton, ObservationButton, PlayPractice, PracticeArea, chords } from './Examine';
 import type { Clip, StepProps } from './Examine';
 
 const cAndAm = { tonic: 0, chords: chords('d0', 'd5') };
@@ -58,9 +58,9 @@ function BassComparison({ progress, patch }: StepProps) {
       selected={[progress.choice ?? '']} choose={(choice) => patch({ choice })} />
     {progress.choice && <>
       <div className="learn-actions">
-        <button className="btn" type="button" onClick={() => inversion(0)}>{tx('Play C', '播放 C')}</button>
-        <button className="btn" type="button" onClick={() => inversion(1)}>{tx('Play C/E', '播放 C/E')}</button>
-        <button className="btn ghost" aria-pressed={progress.visual ?? false} type="button" onClick={() => patch({ visual: !progress.visual })}>{tx('Compare the bass notes in text', '用文字对照低音')}</button>
+        <ListenButton onClick={() => inversion(0)}>{tx('Play C', '播放 C')}</ListenButton>
+        <ListenButton onClick={() => inversion(1)}>{tx('Play C/E', '播放 C/E')}</ListenButton>
+        <ObservationButton expanded={Boolean(progress.visual)} onClick={() => patch({ visual: !progress.visual })}>{tx('Compare the bass notes in text', '用文字对照低音')}</ObservationButton>
       </div>
       <Keyboard />
       <p className="learn-caption">{tx(`Lowest note in ${data.chords[0].name} · ${data.chords[0].bass.name}`, `${data.chords[0].name} 的最低音 · ${data.chords[0].bass.name}`)}</p>

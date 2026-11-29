@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Sound } from './audio';
 import { CADENCES, PRESETS, toInsts } from './data';
 import { useText } from './i18n';
@@ -163,7 +164,10 @@ function makeQuestion(mode: QuizMode, pc: number): Question {
   };
 }
 
-export function Quiz({ allowLoad = true }: { allowLoad?: boolean } = {}) {
+export function Quiz({ allowLoad = true, renderFeedback }: {
+  allowLoad?: boolean;
+  renderFeedback?: (outcome: 'correct' | 'incorrect' | null, detail: string) => ReactNode;
+} = {}) {
   const lab = useLabActions();
   const { tr, rich, keyName } = useText();
   const [mode, setMode] = useState<QuizMode>('prog');
@@ -222,22 +226,20 @@ export function Quiz({ allowLoad = true }: { allowLoad?: boolean } = {}) {
     }));
     requestAnimationFrame(() => body.current?.querySelector<HTMLButtonElement>('[data-q="next"]')?.focus());
   }
-  const status =
-    question && done
-      ? tr(
-          right
+  const result = question && done ? {
+    answer: tr(question.reveal),
+    key: keyName(question.key.name, question.key.mode),
+    right: score.right,
+    total: score.total,
+  } : null;
+  const status = question
+    ? result && !renderFeedback
+      ? tr(right
             ? '✓ Correct. That was {answer} in {key}. Score {right} of {total}.'
             : '✕ Not this time. That was {answer} in {key}. Score {right} of {total}.',
-          {
-            answer: tr(question.reveal),
-            key: keyName(question.key.name, question.key.mode),
-            right: score.right,
-            total: score.total,
-          },
-        )
-      : question
-        ? prompt
-        : '';
+          result)
+      : prompt
+    : '';
   return (
     <>
       <div className="qz-head">
@@ -277,7 +279,7 @@ export function Quiz({ allowLoad = true }: { allowLoad?: boolean } = {}) {
           <span id="qzStreak">{tr('Streak {n}', { n: score.streak })}</span>
         </p>
       </div>
-      <p className={`qz-status${done ? (right ? ' good' : ' bad') : ''}`} id="qzStatus" role="status">
+      <p className={`qz-status${result && !renderFeedback ? (right ? ' good' : ' bad') : ''}`} id="qzStatus" role="status">
         {status}
       </p>
       <div className="qz-body" id="qzBody" ref={body}>
@@ -334,6 +336,8 @@ export function Quiz({ allowLoad = true }: { allowLoad?: boolean } = {}) {
                 );
               })}
             </div>
+            {renderFeedback?.(result ? (right ? 'correct' : 'incorrect') : null,
+              result ? tr('That was {answer} in {key}. Score {right} of {total}.', result) : '')}
             {done && (
               <div className="qz-after">
                 <button type="button" className="btn primary" data-q="next" onClick={next}>

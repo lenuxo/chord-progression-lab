@@ -213,6 +213,8 @@ const zh: Record<string, string> = {
     '✓ 答对了！{key}中的答案是「{answer}」。答对 {right} / {total} 题。',
   '✕ Not this time. That was {answer} in {key}. Score {right} of {total}.':
     '✕ 这次答错了。{key}中的答案是「{answer}」。答对 {right} / {total} 题。',
+  'That was {answer} in {key}. Score {right} of {total}.':
+    '{key}中的答案是「{answer}」。答对 {right} / {total} 题。',
   'an authentic cadence': '正格终止',
   'a plagal cadence': '变格终止',
   'a half cadence': '半终止',

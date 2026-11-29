@@ -4,7 +4,7 @@ import type { Pattern } from '../audio';
 import { useText } from '../i18n';
 import { useLab, useLabActions } from '../lab';
 import * as Theory from '../theory';
-import { Check, ClipPlayer, PlayPractice, PracticeArea, chords, draftOf } from './Examine';
+import { Check, Choices, ClipPlayer, PlayPractice, PracticeArea, chords, draftOf } from './Examine';
 import type { Clip, StepProps } from './Examine';
 import type { Draft, StepProgress } from './progress';
 import { ProgressionBuilder, chordNameList } from './Transpose';
@@ -92,16 +92,14 @@ export function ChooseVersion({ progress, patch, previous, present }: StepProps)
       {([
         ['closing', ['Which version would you use to close the phrase?', '用哪一版收尾？']],
         ['looping', ['Which version would you use to keep it going?', '用哪一版继续循环？']],
-      ] as const).map(([field, label]) => <label className="learn-field" key={field}>{tx(label[0], label[1])}
-        <select value={progress[field] ?? ''} onChange={(event) => patch({ [field]: event.currentTarget.value, passed: false, wrong: false })}>
-          <option value="">{tx('Choose a version', '选择版本')}</option><option value="a">{tx('Version A', 'A 版')}</option><option value="b">{tx('Version B', 'B 版')}</option>
-        </select>
-      </label>)}
-      <label className="learn-field">{tx('Which slot changed?', '哪一格换了和弦？')}
-        <select value={progress.choice ?? ''} onChange={(event) => patch({ choice: event.currentTarget.value, passed: false, wrong: false })}>
-          <option value="">{tx('Choose a slot', '选择一格')}</option>{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n}</option>)}
-        </select>
-      </label>
+      ] as const).map(([field, label]) => <Choices key={field} label={label} showLabel
+        items={[["a", ['Version A', 'A 版']], ["b", ['Version B', 'B 版']]]}
+        selected={progress[field] ? [progress[field]] : []}
+        choose={(value) => patch({ [field]: value, passed: false, wrong: false })} />)}
+      <Choices label={['Which slot changed?', '哪一格换了和弦？']} showLabel
+        items={['1', '2', '3', '4'].map((slot) => [slot, [slot, slot]])}
+        selected={progress.choice ? [progress.choice] : []}
+        choose={(choice) => patch({ choice, passed: false, wrong: false })} />
       <label className="learn-field">{tx('What did you notice about the ending?', '你在结尾处听到或观察到了什么？')}
         <select value={progress.reason ?? ''} onChange={(event) => patch({ reason: event.currentTarget.value, passed: false, wrong: false })}>
           <option value="">{tx('Choose a reason', '选择理由')}</option>

@@ -78,12 +78,36 @@ export function PlayPractice({ loop = false }: { loop?: boolean }) {
   const { tx } = useText();
   const busy = useSoundPlaying();
   return <div className="learn-actions">
-    <button type="button" className="btn" disabled={!state.prog.length} onClick={() => {
+    <ListenButton playing={busy} disabled={!state.prog.length} onClick={() => {
       if (busy) lab.stop();
       else { Sound.silence(); lab.play(); }
-    }}>{busy ? tx('Stop', '停止') : tx('Play progression', '播放进行')}</button>
+    }}>{busy ? tx('Stop', '停止') : tx('Play progression', '播放进行')}</ListenButton>
     {loop && <label className="check"><input type="checkbox" checked={state.loop} onChange={(event) => lab.configure({ loop: event.currentTarget.checked })} />{tx('Loop', '循环')}</label>}
   </div>;
+}
+
+export function ListenButton({ playing = false, disabled, onClick, children }: {
+  playing?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return <button type="button" className="btn learn-listen" data-playing={playing || undefined} disabled={disabled} onClick={onClick}>
+    <svg viewBox="0 0 14 14" aria-hidden="true" focusable="false">
+      {playing ? <rect x="2" y="2" width="10" height="10" rx="1.5" /> : <path d="M2 1l11 6-11 6z" />}
+    </svg>
+    <span>{children}</span>
+  </button>;
+}
+
+export function ObservationButton({ expanded, onClick, children }: {
+  expanded: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return <button type="button" className="btn ghost learn-observe" aria-expanded={expanded} onClick={onClick}>
+    <span aria-hidden="true" />{children}
+  </button>;
 }
 
 export interface Clip {
@@ -145,9 +169,9 @@ export function ClipPlayer({ clips, progress, patch, anonymous = false, loopable
         const key = Theory.makeKey(clip.draft.tonic, 'major');
         const playingThis = busy && active?.id === clip.id;
         return <div className="learn-clip" key={clip.id}>
-          <button type="button" className="btn" onClick={() => play(clip)}>
+          <ListenButton playing={playingThis} onClick={() => play(clip)}>
             {playingThis ? tx('Stop', '停止') : tx('Play', '播放')} {tx(...clip.label)}
-          </button>
+          </ListenButton>
           <ol className="learn-tokens" aria-label={read ? tx('Chord order', '和弦顺序') : tx('Position in the clip', '片段中的位置')}>
             {clip.draft.chords.map((chord, index) => {
               const resolved = Theory.resolve(chord, key);
@@ -163,22 +187,50 @@ export function ClipPlayer({ clips, progress, patch, anonymous = false, loopable
       Sound.silence();
       setLoop(event.currentTarget.checked);
     }} />{tx('Loop playback', '循环播放')}</label>}
-    <button type="button" className="btn ghost" aria-pressed={progress.visual ?? false} onClick={() => patch({ visual: !progress.visual })}>
+    <ObservationButton expanded={Boolean(progress.visual)} onClick={() => patch({ visual: !progress.visual })}>
       {progress.visual ? tx('Hide the observation guide', '收起观察指引') : anonymous ? tx('View both chord orders', '查看两段和弦顺序') : tx('Use the observation guide', '使用观察指引')}
-    </button>
+    </ObservationButton>
     {progress.visual && <p className="learn-caption">{tx('Follow the chords from left to right. Compare the final chord of each row.', '从左到右看和弦顺序，比较两行最后一个和弦。')}</p>}
   </div>;
 }
 
-export function Choices({ label, items, selected, choose }: {
+export function Choices({ label, items, selected, choose, multiple = false, showLabel = false }: {
   label: LocalText;
   items: ReadonlyArray<readonly [string, LocalText]>;
   selected: readonly string[];
   choose: (id: string) => void;
+  multiple?: boolean;
+  showLabel?: boolean;
 }) {
   const { tx } = useText();
-  return <div className="learn-actions" role="group" aria-label={tx(...label)}>
-    {items.map(([id, text]) => <button key={id} type="button" className="btn learn-choice" aria-pressed={selected.includes(id)} onClick={() => choose(id)}>{tx(...text)}</button>)}
+  const name = useId();
+  return <fieldset className={`learn-choices${multiple ? ' multiple' : ''}`}>
+    <legend className={showLabel ? undefined : 'visually-hidden'}>{tx(...label)}</legend>
+    {items.map(([id, text]) => <label key={id} className="learn-choice">
+      <input type={multiple ? 'checkbox' : 'radio'} name={name} checked={selected.includes(id)} onChange={() => choose(id)} />
+      <span>{tx(...text)}</span>
+    </label>)}
+  </fieldset>;
+}
+
+export function AnswerFeedback({ outcome, detail, id }: {
+  outcome: 'correct' | 'incorrect' | null;
+  detail: string;
+  id?: string;
+}) {
+  const { tx } = useText();
+  return <div id={id} role="status" aria-atomic="true" className={outcome ? `learn-answer-feedback ${outcome}` : 'visually-hidden'}>
+    {outcome && <>
+      <span className="learn-answer-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" focusable="false">
+          <path d={outcome === 'correct' ? 'm5 12 4 4L19 6' : 'm6 6 12 12M18 6 6 18'} />
+        </svg>
+      </span>
+      <div>
+        <strong>{outcome === 'correct' ? tx('Correct', '回答正确') : tx('Not quite right', '答案还不正确')}</strong>
+        <p>{detail}</p>
+      </div>
+    </>}
   </div>;
 }
 
@@ -196,7 +248,7 @@ export function Check({ progress, patch, correct, feedback, success, hint, model
 }) {
   const { tx } = useText();
   const feedbackId = useId();
-  const status = progress.passed ? success : progress.wrong ? feedback : null;
+  const outcome = progress.passed ? 'correct' : progress.wrong ? 'incorrect' : null;
   return <div className="learn-check">
     <button type="button" className="btn primary" disabled={disabled || progress.passed} aria-describedby={feedbackId} onClick={() => {
       if (correct) {
@@ -204,9 +256,7 @@ export function Check({ progress, patch, correct, feedback, success, hint, model
         onPass?.();
       } else patch({ wrong: true, attempts: (progress.attempts ?? 0) + 1 });
     }}>{tx('Check my answer', '检查答案')}</button>
-    <p id={feedbackId} role="status" className={status ? `learn-feedback ${progress.passed ? 'success' : 'retry'}` : 'visually-hidden'}>
-      {status ? tx(...status) : ''}
-    </p>
+    <AnswerFeedback id={feedbackId} outcome={outcome} detail={outcome === 'correct' ? tx(...success) : tx(...feedback)} />
     {hint && !progress.passed && <details open={progress.guide ?? false} onToggle={(event) => {
       if (event.currentTarget.open !== (progress.guide ?? false)) patch({ guide: event.currentTarget.open });
     }}><summary>{tx('Show a hint', '查看提示')}</summary><p>{tx(...hint)}</p></details>}
